@@ -30,12 +30,23 @@ fn error_page() -> (StatusCode, Html<String>) {
 
 // ==== lane B: safety helpers ====
 
+// `&` goes first so the `&` in the other replacements is not escaped twice.
 fn escape(s: &str) -> String {
-    s.to_string() // STUB(lane B): identity
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
 }
 
+// `str::get` returns None (instead of panicking) when the cut is not on a char boundary.
 fn is_safe_url(url: &str) -> bool {
-    true // STUB(lane B): accept all
+    let url = url.trim();
+    let starts_with = |prefix: &str| {
+        url.get(..prefix.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    };
+    starts_with("http://") || starts_with("https://")
 }
 
 // ==== end lane B ====
