@@ -7,7 +7,7 @@ Plan: [plan.md](plan.md) · Spec: [docs/requirements.md](../docs/requirements.md
 ```sh
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo test && cargo clippy -- -D warnings && cargo fmt --check
-# Non-test, non-blank line count (NFR-3: target ~40, max 100)
+# Non-test, non-blank line count (NFR-3: target ~40, max 200 since FR-6; was 100)
 sed '/#\[cfg(test)\]/q' src/main.rs | sed '$d' | grep -cv '^\s*$'
 ```
 
@@ -293,3 +293,69 @@ Also: `GET /other` → `404` in both runs. All servers were stopped afterwards.
 Still open (not decided here): the lane C question on FR-2.6 "first link" vs feed-rs listing
 RSS `<comments>` and Atom enclosures in `entry.links` (Task 4). Decided afterwards: amend
 FR-2.6 (see Task 4).
+
+---
+
+## Task 6: JSON headlines endpoint `GET /api/headlines` (FR-6)
+
+**Description:** Requested by the user on 2026-12-21, after V1. Add `GET /api/headlines`
+returning the same headlines as `GET /` as JSON:
+`{"title":"…","headlines":[{"title":"…","url":"…"|null}]}`. Decisions made by the user:
+path `/api/headlines`, JSON written by hand (no `serde`, NFR-1), NFR-3 cap raised to 200.
+Requirements updated first (FR-1.2, new FR-6, NFR-3, NFR-7, T-8 … T-10, §4.2 step 5).
+Branch `feat/json-headlines`, [PR #11](https://github.com/firmannf/mini-news-reader/pull/11).
+
+Code: a pure `parse` step picks titles and safe links once, shared by `render` and the new
+`render_json`; a `load` helper does fetch → render → log for both handlers; a hand-written
+`json_escape` puts `\` before `"`/`\` and writes control characters as `\u00XX`.
+
+**Acceptance criteria:**
+- [x] T-8: RSS fixture → exact JSON document in feed order; zero entries → `"headlines":[]`.
+- [x] T-9: no link, `javascript:` link and comments-only link → `"url":null`; fallback titles
+      apply; feed text is JSON-escaped and not HTML-escaped. `json_escape` unit tests.
+- [x] T-10: JSON handler pointed at `http://127.0.0.1:9/` → `502`,
+      `content-type: application/json`, body exactly `{"error":"Could not load the feed."}`.
+- [x] `GET /` output unchanged: the 30 existing tests pass without edits.
+- [x] No `unwrap()`/`expect()` outside `main` and tests (FR-3.3); no new crates (NFR-1).
+- [x] Non-test code within the NFR-3 cap: **164** lines (cap 200; was 100 before FR-6).
+
+**Verification:**
+- [x] `cargo test`: 38 passed (30 existing + 8 new); clippy and fmt clean
+- [x] Mutation check: making `json_escape` not escape `"`/`\` fails 2 tests; restored → green
+- [ ] Red first. **Not met:** the code was written before T-8 … T-10, so they were never seen
+      failing for real; the mutation check above is the substitute.
+- [ ] Fresh-context review (Opus 5, effort high). **Partly met:** a five-axis review
+      (`/code-review-and-quality`) ran in the authoring session, not in a fresh context. It
+      found no Critical issues; all its findings are fixed on the branch:
+      - Required: the curl check had not run, and 2 of 8 mutations survived (route path typo,
+        JSON success status). Unit tests cannot reach the router or the success path without a
+        live feed; the §4.2 step 5 run below covers both.
+      - Required: docs out of step with the code. AGENTS.md said every error is a 502 *HTML*
+        page; NFR-7 and AGENTS.md said fetching stays "in the handler"; requirements §7 showed
+        the removed `error_page()`. All three now describe `load` and the JSON error.
+      - Optional: `Vec<(String, Option<String>)>` replaced by a named `Headline { title, url }`.
+      - Nit: the `load` comment moved from above `type Render` to above `fn load`.
+- [x] §4.2 step 5 (2026-12-21, branch `feat/json-headlines`): `GET /api/headlines` → `200`,
+      `content-type: application/json`, valid JSON with 30 headlines, the same 30 as `GET /`.
+      With `FEED_URL=http://127.0.0.1:9/`: `502`, `content-type: application/json`,
+      `{"error":"Could not load the feed."}`, the fetch error only in stderr, and a second
+      request also `502` (server kept running). `GET /other` → `404`. Servers stopped afterwards.
+- [x] PR opened: [#11](https://github.com/firmannf/mini-news-reader/pull/11)
+- [ ] PR approved by the user and merged
+
+**T-id → test:**
+
+| ID | Test(s) |
+|---|---|
+| T-8 | `rss_renders_as_json_in_feed_order`, `feed_with_no_entries_renders_empty_json_list` |
+| T-9 | `json_url_is_null_without_a_safe_article_link`, `json_escapes_feed_text_without_html_escaping`, `json_escape_escapes_quote_and_backslash`, `json_escape_writes_control_characters_as_unicode_escapes`, `json_escape_leaves_html_and_non_ascii_alone` |
+| T-10 | `headlines_json_returns_502_json_when_fetch_fails` |
+
+Note: feed-rs percent-encodes `"` in link URLs (`%22`), so a quote never reaches
+`json_escape` through a link; quote escaping is covered by the `json_escape` unit tests.
+
+**Dependencies:** Checkpoint C (V1 complete)
+
+**Files likely touched:** `src/main.rs`, `docs/requirements.md`, `README.md`, `AGENTS.md`
+
+**Estimated scope:** S

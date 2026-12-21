@@ -139,6 +139,14 @@ Detailed tasks with acceptance criteria are in [todo.md](todo.md).
       article link" (branch `fix/fr-2-6-article-link`). Non-test code is 100 lines, within the
       NFR-3 cap, after removing two comments in `main`.
 
+### Phase 3: After V1
+- [ ] Task 6: JSON endpoint `GET /api/headlines` (FR-6; T-8, T-9, T-10), branch
+      `feat/json-headlines`, [PR #11](https://github.com/firmannf/mini-news-reader/pull/11) open.
+      Gates pass (38 tests, 164 non-test lines ≤ 200); §4.2 step 5 passed live; a same-session
+      five-axis review's findings are all fixed. Still open: a fresh-context review and the
+      user's approval and merge. Tests were written after the code, so red-first is not met;
+      a mutation check stands in (details in [todo.md](todo.md)).
+
 ## Test-driven development
 
 Every lane and Task 5 work red → green → refactor, one test at a time:
