@@ -96,14 +96,15 @@ a short HTML page saying `Could not load the feed.` and no details.
       returns `502` and a body containing `Could not load the feed.`
 - [x] No `unwrap()`/`expect()` outside `main` (FR-3.3).
 - [ ] Lane A code ≈ 30 non-blank lines. **Not met:** 54 including markers; realistic floor
-      ≈ 45 (rustfmt breaks the builder chains). Needs a decision on NFR-3, see the PR #2 table.
+      ≈ 45 (rustfmt breaks the builder chains). Merged anyway; the NFR-3 decision is
+      tracked in Checkpoint B and PR #5.
 
 **Verification:**
 - [x] Red commit: new tests fail for the expected reason (output recorded)
 - [x] Green commit: gates pass on branch `lane-a`
 - [x] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
 - [x] PR opened with findings and resolutions listed: [#2](https://github.com/firmannf/mini-news-reader/pull/2)
-- [ ] PR approved by the user
+- [x] PR approved by the user and merged (#2)
 - [x] Manual: `cargo run` prints the address; `curl -i http://127.0.0.1:3000/other` → 404
       (do not judge the `/` output: render is still a stub)
 
@@ -134,7 +135,7 @@ compared case-insensitively.
 - [x] Green commit: gates pass on branch `lane-b`
 - [x] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
 - [x] PR opened with findings and resolutions listed: [#1](https://github.com/firmannf/mini-news-reader/pull/1)
-- [ ] PR approved by the user
+- [x] PR approved by the user and merged (#1)
 
 **Dependencies:** Task 1
 
@@ -168,7 +169,7 @@ escape anything twice.
 - [x] Green commit: gates pass on branch `lane-c` (with lane B's stubs in place)
 - [x] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
 - [x] PR opened with findings and resolutions listed: [#3](https://github.com/firmannf/mini-news-reader/pull/3)
-- [ ] PR approved by the user
+- [x] PR approved by the user and merged (#3)
 - [ ] **Open question for the user:** FR-2.6 says "first link", but feed-rs also lists RSS
       `<comments>` and Atom enclosures in `entry.links`. Keep FR-2.6 as written, or amend it
       (PR #3, finding #2)?
@@ -184,11 +185,13 @@ escape anything twice.
 ## Checkpoint B: lanes done
 - [x] `lane-a`, `lane-b`, `lane-c` each pass the gates on their own
 - [x] `git diff main..lane-X` shows changes only inside that lane's regions
-- [ ] Each lane: fresh review → findings fixed → PR open → user has reviewed it
-      (review, fixes and PRs #2, #3, #1 are done; waiting for the user's review)
-- [ ] **Open question for the user:** the three lanes together are roughly 110 non-test lines
-      (regions 54 + 14 + 33, plus shared imports and `AppState`) against the NFR-3 cap of 90 (lane A is the main cause). Relax NFR-3, restructure, or
-      accept it? Editing `docs/requirements.md` needs the user's approval.
+- [x] Each lane: fresh review → findings fixed → PR open → user has reviewed it
+      (PRs #2, #3, #1 reviewed, fixed, approved and merged in the order A → C → B)
+- [ ] **Open question for the user (NFR-3):** the three lanes together were 109 non-test lines
+      against the NFR-3 cap of 90 (lane A is the main cause). After simplifying in PR #5 it is
+      **99**. The user said an overshoot (up to 200) is acceptable when 90 cannot be reached
+      readably and will decide when reviewing PR #5: accept the overshoot, or amend NFR-3 in
+      `docs/requirements.md` (needs the user's approval; not edited).
 
 ---
 
@@ -205,20 +208,28 @@ Then run the same pipeline as the lanes: fresh-context review → fix findings �
 `integrate` as the fourth PR (red/green output and findings in its body) → user review.
 
 **Acceptance criteria:**
-- [ ] T-3 and T-4 seen failing before `lane-b` is merged (output recorded).
-- [ ] T-3: feed title, entry title and link containing `<script>`, `&`, `"`, `'` come out
+- [x] T-3 and T-4 seen failing (output recorded in commit `5e826b3` and PR #5). Lane B was
+      already merged, so the red was proven by temporarily stubbing `escape` (identity) and
+      `is_safe_url` (`true`) in the working copy only, never committed. Failures: raw
+      `<script>`, a `javascript:` href.
+- [x] T-3: feed title, entry title and link containing `<script>`, `&`, `"`, `'` come out
       escaped; no raw `<script>` in the output.
-- [ ] T-4: `javascript:alert(1)` link → plain text, no `href` with `javascript:`;
+- [x] T-4: `javascript:alert(1)` link → plain text, no `href` with `javascript:`;
       `HTTPS://example.com/a` → a link.
-- [ ] `grep -n 'STUB\|allow(dead_code\|==== lane' src/main.rs` is empty; non-test code
-      ≤ 90 lines (NFR-3); `unwrap()`/`expect()` only in `main` or tests (FR-3.3).
-- [ ] §4.2 manual steps 1–4 pass, including `FEED_URL=http://127.0.0.1:9/ cargo run`
-      → 502 page, error logged, server still running.
+- [x] `grep -n 'STUB\|allow(dead_code\|==== lane' src/main.rs` is empty;
+      `unwrap()`/`expect()` only in `main` or tests (FR-3.3).
+- [ ] Non-test code ≤ 90 lines (NFR-3). **Not met:** 99 (was 109). Overshoot accepted in
+      principle by the user; final decision at PR #5 review.
+- [x] §4.2 manual steps 1–4 pass, including `FEED_URL=http://127.0.0.1:9/ cargo run`
+      → 502 page, error logged, server still running. (Click-through checked with `curl`,
+      not in a browser.)
 
 **Verification:**
-- [ ] T-1 … T-7 and lane B's unit tests pass; clippy and fmt pass
-- [ ] Fresh-context review (Opus 5, effort high) of `integrate` done and findings resolved; user approved the PR
-- [ ] Requirements §9 checklist fully ticked
+- [x] T-1 … T-7 and lane B's unit tests pass (28 tests); clippy and fmt pass
+- [x] Fresh-context review (Opus 5, effort high) of `integrate` done and findings resolved
+      (no Critical; two Required fixed in PR #5)
+- [ ] PR [#5](https://github.com/firmannf/mini-news-reader/pull/5) approved by the user
+- [ ] Requirements §9 checklist fully ticked (all but the NFR-3 line count)
 
 **Dependencies:** Tasks 2, 3, 4
 
@@ -229,7 +240,8 @@ Then run the same pipeline as the lanes: fresh-context review → fix findings �
 ---
 
 ## Checkpoint C: V1 complete
-- [ ] FR-1 … FR-5 implemented; T-1 … T-7 pass offline
-- [ ] clippy and fmt clean; ≤ 90 non-test lines; no contract scaffolding left
-- [ ] §4.2 manual acceptance passes
+- [x] FR-1 … FR-5 implemented; T-1 … T-7 pass offline
+- [ ] clippy and fmt clean (done); no contract scaffolding left (done); ≤ 90 non-test lines
+      (99, NFR-3 decision pending)
+- [x] §4.2 manual acceptance passes
 - [ ] Human review and approval before the final commit

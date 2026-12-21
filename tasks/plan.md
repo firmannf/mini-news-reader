@@ -115,20 +115,22 @@ Detailed tasks with acceptance criteria are in [todo.md](todo.md).
 - [x] Skeleton builds; clippy and fmt pass; human approves the signatures
 
 ### Phase 1: Parallel lanes (one worktree and one agent each)
-- [ ] Task 2: Lane A: server, client, `FEED_URL`, handler, 502 page (FR-1, FR-3, FR-5; T-7)
-- [ ] Task 3: Lane B: `escape` and `is_safe_url` (FR-4; helper unit tests)
-- [ ] Task 4: Lane C: `render` (FR-2.2–2.7; T-1, T-2, T-5, T-6)
+- [x] Task 2: Lane A: server, client, `FEED_URL`, handler, 502 page (FR-1, FR-3, FR-5; T-7), merged as #2
+- [x] Task 3: Lane B: `escape` and `is_safe_url` (FR-4; helper unit tests), merged as #1
+- [x] Task 4: Lane C: `render` (FR-2.2–2.7; T-1, T-2, T-5, T-6), merged as #3
 
 ### Checkpoint B: lanes done
 - [x] Each lane branch passes test/clippy/fmt on its own and touched only its regions
-- [ ] Each lane reviewed by a fresh reviewer, findings fixed, PR open and approved by the user
-      (reviewed, fixed and opened as PRs #2 (A), #3 (C), #1 (B); not yet approved by the user)
+- [x] Each lane reviewed by a fresh reviewer, findings fixed, PR open and approved by the user
+      (PRs #2 (A), #3 (C), #1 (B) reviewed, fixed, approved and merged in that order A → C → B)
 
 ### Phase 2: Integration (sequential)
-- [ ] Task 5: Merge A and C, write T-3/T-4 (red), merge B (green), remove scaffolding, manual acceptance
+- [x] Task 5: Merge A and C, write T-3/T-4 (red), merge B (green), remove scaffolding, manual acceptance
+      (done on branch `integrate`, PR #5, waiting for the user's review; see "Phase 2 outcome" below)
 
 ### Checkpoint C: V1 complete
 - [ ] Every box in requirements §9 is checked; human review before the final commit
+      (all but NFR-3: non-test code is 99 lines, see "Phase 2 outcome"; waiting for PR #5)
 
 ## Test-driven development
 
@@ -187,6 +189,25 @@ T-3/T-4 would otherwise have been written after the fact and never seen to fail.
      user's approval.
 - **Merging (Task 5):** A → C → B, each only after the user has approved its PR. If one conflicts, rebase
   that lane on `main`. T-3/T-4 and the cleanup land in a fourth PR (`integrate`).
+
+## Phase 2 outcome (2026-12-21)
+
+All three lanes were merged (A → C → B) before Task 5 started, so T-3/T-4 could not get their
+red from the merge order as planned. Instead the `integrate` agent proved the red by
+temporarily replacing `escape` with identity and `is_safe_url` with `true` in the working
+copy only (never committed), saw T-3/T-4 fail for the expected reasons (raw `<script>`, a
+`javascript:` href), restored the real helpers, and quoted both runs in the commit body and
+PR #5. The plan's merge-order trick is therefore not needed again; the stub-and-restore
+check is the fallback when the helpers are already merged.
+
+- `integrate` ([PR #5](https://github.com/firmannf/mini-news-reader/pull/5)): T-3/T-4 added,
+  scaffolding removed, `render` simplified, 28 tests, clippy and fmt clean.
+- Review (Opus 5, effort high): no Critical findings; two Required findings (missing `<ul>`
+  assertion, escaping hidden behind a misleading helper name) fixed in PR #5.
+- Non-test lines: 109 on main → 99. NFR-3 says max 90. The user accepted an overshoot of up to
+  200 when 90 cannot be reached readably and will decide on it when reviewing PR #5.
+  `docs/requirements.md` is not edited.
+- §4.2 manual acceptance passed. Click-through was checked with `curl`, not in a browser.
 
 ## Review step
 
