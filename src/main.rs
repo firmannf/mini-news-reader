@@ -9,13 +9,11 @@ struct AppState {
 
 #[tokio::main]
 async fn main() {
-    // An unset or empty FEED_URL means the default feed (FR-1.3).
     let feed_url = match std::env::var("FEED_URL") {
         Ok(url) if !url.is_empty() => url,
         _ => "https://news.ycombinator.com/rss".to_string(),
     };
 
-    // One client for the whole app, shared through State (FR-5.1, FR-5.2).
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(5))
         .user_agent("mini-news-reader/0.1")
@@ -92,7 +90,10 @@ fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError> {
     let mut items = String::new();
     for entry in &feed.entries {
         let mut label = escaped_title_or(&entry.title, "(untitled)");
-        if let Some(link) = entry.links.first()
+        // The first article link: not a comments link, rel missing or "alternate" (FR-2.6).
+        let mut links = entry.links.iter();
+        if let Some(link) =
+            links.find(|l| l.target.is_none() && l.rel.as_deref().is_none_or(|r| r == "alternate"))
             && is_safe_url(&link.href)
         {
             label = format!("<a href=\"{}\">{label}</a>", escape(&link.href));

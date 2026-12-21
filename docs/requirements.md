@@ -50,9 +50,10 @@ HTML page at `http://127.0.0.1:3000`. Every headline links to the original artic
   order the feed lists them.
 - **FR-2.5** An entry's text is its title, with surrounding whitespace trimmed. An entry with
   no title, or an empty one, shows `(untitled)`.
-- **FR-2.6** An entry's link is the `href` of its first link. If that URL is safe (FR-4.2), the
-  title is wrapped in `<a href="…">` and opens in the same tab. If there is no link, or it is
-  not safe, the title is shown as plain text. No entry is dropped.
+- **FR-2.6** An entry's link is the `href` of its first article link: a link that is not a
+  comments link and whose `rel` is missing or `alternate`. If that URL is safe (FR-4.2), the
+  title is wrapped in `<a href="…">` and opens in the same tab. If there is no such link, or it
+  is not safe, the title is shown as plain text. No entry is dropped.
 - **FR-2.7** A feed with zero entries still returns `200`, and the page says `No headlines.`
   in place of the list.
 
@@ -117,7 +118,7 @@ The tests use inline RSS/Atom fixture strings and never touch a live feed.
 | T-2 | FR-2.2 | `render` on an Atom fixture returns the feed title and its entries as links. |
 | T-3 | FR-4.1 | A feed title, an entry title and a link that contain `<script>`, `&`, `"` and `'` come out escaped. The output has no raw `<script>`. |
 | T-4 | FR-2.6, FR-4.2 | An entry linking to `javascript:alert(1)` is shown as plain text. The output has no `href` with `javascript:`. An entry linking to `HTTPS://example.com/a` is rendered as a link. |
-| T-5 | FR-2.5, FR-2.6 | An entry with no title shows `(untitled)`. An entry with no link shows its title as plain text. |
+| T-5 | FR-2.5, FR-2.6 | An entry with no title shows `(untitled)`. An entry with no link shows its title as plain text. An RSS `<comments>` link or an Atom link with another `rel` (e.g. `enclosure`) is skipped, even when listed first; an entry with only such links shows its title as plain text. |
 | T-6 | FR-2.7, FR-3.1 | A feed with zero entries renders `No headlines.`. Bytes that are not a feed make `render` return `Err`. |
 | T-7 | FR-3.1, FR-3.2, FR-3.3 | Calling the handler with state that points at `http://127.0.0.1:9/` (a closed port) returns `502` and an HTML body with `Could not load the feed.` (`#[tokio::test]`, body read with `axum::body::to_bytes`). |
 
