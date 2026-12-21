@@ -55,6 +55,24 @@ mod tests {
 
     // ==== lane A tests ====
 
+    // T-7: a feed that cannot be fetched gives a 502 page without error details.
+    #[tokio::test]
+    async fn index_returns_502_when_fetch_fails() {
+        let app = AppState {
+            client: reqwest::Client::new(),
+            feed_url: "http://127.0.0.1:9/".to_string(), // closed port
+        };
+
+        let response = index(State(app)).await.into_response();
+
+        assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body = String::from_utf8(body.to_vec()).unwrap();
+        assert!(body.contains("Could not load the feed."));
+    }
+
     // ==== end lane A tests ====
 
     // ==== lane B tests ====
