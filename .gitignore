@@ -1,3 +1,7 @@
 /target
 .env
 CLAUDE.local.md
+
+.agents/
+.claude/
+skills-lock.json
