@@ -39,14 +39,9 @@ fn escape(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-// `str::get` returns None (instead of panicking) when the cut is not on a char boundary.
 fn is_safe_url(url: &str) -> bool {
-    let url = url.trim();
-    let starts_with = |prefix: &str| {
-        url.get(..prefix.len())
-            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
-    };
-    starts_with("http://") || starts_with("https://")
+    let url = url.trim().to_ascii_lowercase();
+    url.starts_with("http://") || url.starts_with("https://")
 }
 
 // ==== end lane B ====
