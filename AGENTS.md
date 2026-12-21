@@ -50,3 +50,4 @@ Before reporting a change as done, run test, clippy and the format check, and sa
 
 ## Git
 - Commit only source, docs and config. `target/`, `.env` files and `CLAUDE.local.md` stay untracked.
+- Use [conventional commit](https://www.conventionalcommits.org/en/v1.0.0/) for MR title or commit 
