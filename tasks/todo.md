@@ -341,7 +341,12 @@ Code: a pure `parse` step picks titles and safe links once, shared by `render` a
       `{"error":"Could not load the feed."}`, the fetch error only in stderr, and a second
       request also `502` (server kept running). `GET /other` → `404`. Servers stopped afterwards.
 - [x] PR opened: [#11](https://github.com/firmannf/mini-news-reader/pull/11)
-- [ ] PR approved by the user and merged
+- [x] PR approved by the user and merged: [#11](https://github.com/firmannf/mini-news-reader/pull/11),
+      squash-merged to `main` as `dbe2d75`. Re-checked on `main` at `dbe2d75`: 38 tests pass,
+      clippy and fmt clean, 164 non-test lines (cap 200).
+
+Merged with two items not met, both by the user's choice to merge: red-first (tests written
+after the code) and an independent fresh-context review (only a same-session review ran).
 
 **T-id → test:**
 
