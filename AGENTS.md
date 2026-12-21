@@ -1,7 +1,8 @@
 # Mini News Reader
 
-A Rust + Axum web app that serves the headlines of one RSS/Atom feed as an HTML page at
-`http://127.0.0.1:3000`. It is a learning project: prefer plain, readable code to clever code.
+A Rust + Axum web app that serves the headlines of one RSS/Atom feed at
+`http://127.0.0.1:3000`, as an HTML page (`GET /`) and as JSON (`GET /api/headlines`).
+It is a learning project: prefer plain, readable code to clever code.
 
 - [docs/requirements.md](docs/requirements.md) is the source of truth (IDs like FR-2.4, T-3).
   Read the section that covers your task and cite its IDs in commit messages and PRs.

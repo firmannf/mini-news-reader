@@ -15,6 +15,10 @@ This version of the plan is shaped for **parallel work**: a short sequential con
 task, then three lanes that run at the same time in separate git worktrees, then a
 sequential integration task.
 
+After V1, [Phase 3](#phase-3-after-v1) extends it: Task 6 adds a second route,
+`GET /api/headlines` (FR-6; tests T-8 … T-10), and raises the NFR-3 cap to 200 lines. The V1
+target above is kept as it was planned.
+
 ## Starting state
 
 - `Cargo.toml` has no dependencies; `src/main.rs` is "Hello, world!".
@@ -221,7 +225,7 @@ check is the fallback when the helpers are already merged.
   assertion, escaping hidden behind a misleading helper name) fixed in PR #5.
 - Non-test lines: 109 on main → 99. NFR-3 said max 90; at the user's request
   [PR #7](https://github.com/firmannf/mini-news-reader/pull/7) raises it to 100 in
-  `docs/requirements.md` (pending the user's merge), so 99 is within the cap.
+  `docs/requirements.md` (merged), so 99 is within the cap.
 - §4.2 manual acceptance passed. Click-through was checked with `curl`, not in a browser.
 
 ## Review step

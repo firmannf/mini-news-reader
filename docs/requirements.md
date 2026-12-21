@@ -265,6 +265,8 @@ Each item is independent and needs approval before it starts.
 - intent.md's layout puts `intent.md` at the repo root; it is actually in `docs/`.
 - AGENTS.md says a URL goes in `href` "only if it starts with `http://` or `https://`". That
   check is case-insensitive here (FR-4.2).
+- intent.md describes "a single route, `GET /`". Since FR-6 (2026-12-21) there is a second
+  route, `GET /api/headlines`, which serves the same headlines as JSON (FR-1.2).
 
 ## 12. Open questions
 
