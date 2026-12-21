@@ -1,5 +1,3 @@
-#![allow(dead_code, unused_imports, unused_variables)] // CONTRACT: removed in Task 5
-
 use axum::{Router, body::Bytes, extract::State, http::StatusCode, response::Html, routing::get};
 use std::time::Duration;
 
@@ -8,8 +6,6 @@ struct AppState {
     client: reqwest::Client,
     feed_url: String,
 }
-
-// ==== lane A: server ====
 
 #[tokio::main]
 async fn main() {
@@ -69,10 +65,6 @@ fn error_page() -> (StatusCode, Html<String>) {
     (StatusCode::BAD_GATEWAY, Html(html.to_string()))
 }
 
-// ==== end lane A ====
-
-// ==== lane B: safety helpers ====
-
 // `&` goes first so the `&` in the other replacements is not escaped twice.
 fn escape(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -87,31 +79,25 @@ fn is_safe_url(url: &str) -> bool {
     url.starts_with("http://") || url.starts_with("https://")
 }
 
-// ==== end lane B ====
-
-// ==== lane C: render ====
+// The trimmed, escaped title, or the escaped fallback if it is missing or blank (FR-2.3, FR-2.5).
+fn escaped_title_or(title: &Option<feed_rs::model::Text>, fallback: &str) -> String {
+    let text = title.as_ref().map(|t| t.content.trim()).unwrap_or_default();
+    escape(if text.is_empty() { fallback } else { text })
+}
 
 fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError> {
     let feed = feed_rs::parser::parse(bytes)?;
-    let title = escape(match &feed.title {
-        Some(t) if !t.content.trim().is_empty() => t.content.trim(),
-        _ => "Mini News Reader",
-    });
+    let title = escaped_title_or(&feed.title, "Mini News Reader");
 
     let mut items = String::new();
     for entry in &feed.entries {
-        let text = match &entry.title {
-            Some(t) if !t.content.trim().is_empty() => t.content.trim(),
-            _ => "(untitled)",
-        };
-        let text = escape(text);
-        match entry.links.first() {
-            Some(link) if is_safe_url(&link.href) => {
-                let href = escape(&link.href);
-                items.push_str(&format!("<li><a href=\"{href}\">{text}</a></li>\n"));
-            }
-            _ => items.push_str(&format!("<li>{text}</li>\n")),
+        let mut label = escaped_title_or(&entry.title, "(untitled)");
+        if let Some(link) = entry.links.first()
+            && is_safe_url(&link.href)
+        {
+            label = format!("<a href=\"{}\">{label}</a>", escape(&link.href));
         }
+        items.push_str(&format!("<li>{label}</li>\n"));
     }
     let body = if feed.entries.is_empty() {
         "<p>No headlines.</p>".to_string()
@@ -125,14 +111,10 @@ fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError> {
     ))
 }
 
-// ==== end lane C ====
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use axum::response::IntoResponse;
-
-    // ==== lane A tests ====
 
     // T-7: a feed that cannot be fetched gives a 502 page without error details.
     #[tokio::test]
@@ -158,10 +140,6 @@ mod tests {
         assert!(!body.contains("127.0.0.1"));
         assert!(!body.to_lowercase().contains("refused"));
     }
-
-    // ==== end lane A tests ====
-
-    // ==== lane B tests ====
 
     #[test]
     fn escape_replaces_all_five_special_characters() {
@@ -244,10 +222,6 @@ mod tests {
         assert!(!is_safe_url("  javascript:alert(1)"));
     }
 
-    // ==== end lane B tests ====
-
-    // ==== lane C tests ====
-
     const RSS: &str = r#"<?xml version="1.0"?>
 <rss version="2.0"><channel>
   <title>Example News</title>
@@ -269,6 +243,9 @@ mod tests {
             .find(r#"<a href="https://example.com/2">Second story</a>"#)
             .expect("second entry is a link");
         assert!(first < second);
+        // FR-2.4: one <li> per entry, inside a <ul>.
+        assert!(html.contains("<ul>\n"));
+        assert_eq!(html.matches("<li>").count(), 2);
     }
 
     const ATOM: &str = r#"<?xml version="1.0" encoding="utf-8"?>
@@ -392,5 +369,68 @@ mod tests {
         assert!(html.contains("<h1>Mini News Reader</h1>"));
     }
 
-    // ==== end lane C tests ====
+    // T-3 (FR-4.1): the feed title and an entry title are escaped, not written raw.
+    #[test]
+    fn feed_and_entry_titles_are_escaped() {
+        let evil = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>&lt;script&gt;alert(1)&lt;/script&gt; &amp; "feed" 'x'</title>
+  <item><title>&lt;script&gt;alert(2)&lt;/script&gt; &amp; "item" 'y'</title>
+        <link>http://example.com/1</link></item>
+</channel></rss>"#;
+        let html = render(evil.as_bytes()).unwrap();
+        assert!(!html.contains("<script>"), "raw <script> in output");
+        let feed = "&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;feed&quot; &#39;x&#39;";
+        let item = "&lt;script&gt;alert(2)&lt;/script&gt; &amp; &quot;item&quot; &#39;y&#39;";
+        assert!(html.contains(&format!("<title>{feed}</title>")));
+        assert!(html.contains(&format!("<h1>{feed}</h1>")));
+        assert!(html.contains(&format!(r#"<a href="http://example.com/1">{item}</a>"#)));
+    }
+
+    // T-3 (FR-4.1): a link URL is escaped too, so it cannot break out of the href attribute.
+    // feed-rs rewrites a URL it can parse (it percent-encodes `<` and `'` in a query), but keeps one it
+    // cannot parse as written. The `<script>` in the host makes this URL unparseable, so
+    // `render` really receives the raw `&`, `"`, `'` and `<`.
+    #[test]
+    fn link_url_is_escaped() {
+        let feed = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Links</title>
+  <item><title>Story</title><link>http://ex&lt;script&gt;ample.com/?a=1&amp;b="2"&amp;c='3'</link></item>
+</channel></rss>"#;
+        let html = render(feed.as_bytes()).unwrap();
+        assert!(!html.contains("<script>"), "raw <script> in output");
+        let href = "http://ex&lt;script&gt;ample.com/?a=1&amp;b=&quot;2&quot;&amp;c=&#39;3&#39;";
+        assert!(html.contains(&format!(r#"<a href="{href}">Story</a>"#)));
+    }
+
+    // T-4 (FR-2.6, FR-4.2): an unsafe URL is never put in an href; the title stays as text.
+    #[test]
+    fn javascript_link_is_plain_text() {
+        let feed = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Unsafe</title>
+  <item><title>Click me</title><link>javascript:alert(1)</link></item>
+</channel></rss>"#;
+        let html = render(feed.as_bytes()).unwrap();
+        assert!(!html.contains("javascript:"), "javascript: URL in output");
+        assert!(!html.contains("<a "), "unsafe entry became a link");
+        assert!(html.contains("<li>Click me</li>"));
+    }
+
+    // T-4 (FR-4.2): the scheme check ignores case. feed-rs lower-cases the scheme of a URL it
+    // can parse, so the second entry (invalid port, kept as written) is the one that really
+    // reaches `is_safe_url` as `HTTPS://`.
+    #[test]
+    fn uppercase_https_link_is_a_link() {
+        let feed = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Shouting</title>
+  <item><title>Loud</title><link>HTTPS://example.com/a</link></item>
+  <item><title>Louder</title><link>HTTPS://example.com:x/b</link></item>
+</channel></rss>"#;
+        let html = render(feed.as_bytes()).unwrap();
+        assert!(html.contains(r#"<a href="https://example.com/a">Loud</a>"#));
+        assert!(html.contains(r#"<a href="HTTPS://example.com:x/b">Louder</a>"#));
+    }
 }
