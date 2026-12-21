@@ -44,11 +44,10 @@ fn is_safe_url(url: &str) -> bool {
 
 fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError> {
     let feed = feed_rs::parser::parse(bytes)?;
-    let title = match &feed.title {
-        Some(text) => text.content.as_str(),
-        None => "Mini News Reader",
-    };
-    let title = escape(title);
+    let title = escape(match &feed.title {
+        Some(t) if !t.content.trim().is_empty() => t.content.trim(),
+        _ => "Mini News Reader",
+    });
 
     let mut items = String::new();
     for entry in &feed.entries {
@@ -65,7 +64,7 @@ fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError> {
             _ => items.push_str(&format!("<li>{text}</li>\n")),
         }
     }
-    let body = if items.is_empty() {
+    let body = if feed.entries.is_empty() {
         "<p>No headlines.</p>".to_string()
     } else {
         format!("<ul>\n{items}</ul>")
