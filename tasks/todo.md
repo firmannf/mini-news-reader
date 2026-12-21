@@ -1,0 +1,202 @@
+# Tasks: Mini News Reader — V1 (parallel lanes)
+
+Plan: [plan.md](plan.md) · Spec: [docs/requirements.md](../docs/requirements.md)
+
+**Commands** (`cargo` lives in `~/.cargo/bin`; add it to `PATH` first):
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH"
+cargo test && cargo clippy -- -D warnings && cargo fmt --check
+# Non-test, non-blank line count (NFR-3: target ~40, max 90)
+sed '/#\[cfg(test)\]/q' src/main.rs | sed '$d' | grep -cv '^\s*$'
+```
+
+Every task's Definition of Done: the three quality gates pass, the task's tests fail
+without the change and pass with it, and the commit message cites the FR/T IDs.
+
+**Lane rules (Tasks 2–4):** work on branch `lane-a`/`lane-b`/`lane-c` from `main`;
+push it and open one PR against `main`. Edit only your own `==== lane X ====` regions in
+`src/main.rs`. Do not change imports, `AppState`, `Cargo.toml`, `Cargo.lock`, the
+`#![allow]` line, marker comments or any function signature. If you need one changed,
+stop and report.
+
+---
+
+## Task 0: Base commit of docs and config
+
+**Description:** Worktrees branch from a commit, and the repo has none. Commit
+`AGENTS.md`, `CLAUDE.md`, `docs/`, `tasks/`, `Cargo.toml`, `Cargo.lock`, `.gitignore` and
+the current `src/main.rs` to `main`, and push `main` to `origin` so lane PRs have a base.
+`.claude/`, `.agents/` and `skills-lock.json` stay untracked.
+
+**Acceptance criteria:**
+- [ ] `git log` shows one commit; `target/`, `.env`, `CLAUDE.local.md` are not tracked.
+
+**Verification:**
+- [ ] `git status` is clean apart from files you chose to leave untracked
+
+**Dependencies:** None (approved 2026-12-21)
+
+**Files likely touched:** none (git only)
+
+**Estimated scope:** XS
+
+---
+
+## Task 1: Contract skeleton
+
+**Description:** Add the four dependencies and replace `src/main.rs` with the contract
+from [plan.md](plan.md#why-parallelizing-a-one-file-app-needs-a-contract): the temporary
+`#![allow(dead_code, unused_imports)]`, every `use` line any lane needs, `AppState`, all
+signatures with `STUB` bodies, and the six region markers (three in code, three in
+`mod tests`). Commit to `main` and push.
+
+**Acceptance criteria:**
+- [ ] `Cargo.toml` has exactly `axum` 0.8, `tokio` (`macros`, `rt-multi-thread`),
+      `reqwest`, `feed-rs`; no dev-dependencies (NFR-1).
+- [ ] Signatures match the plan; `escape` stub is identity, `is_safe_url` stub returns
+      `true`; every stub line is tagged `STUB`.
+- [ ] Each region is separated from its neighbours by at least one unchanged marker line.
+
+**Verification:**
+- [ ] `cargo build`, `cargo test`, `cargo clippy -- -D warnings`, `cargo fmt --check` pass
+- [ ] Human approves the signatures (Checkpoint A)
+
+**Dependencies:** Task 0
+
+**Files likely touched:** `Cargo.toml`, `Cargo.lock`, `src/main.rs`
+
+**Estimated scope:** S (2–3 files)
+
+---
+
+## Checkpoint A: contract frozen
+- [ ] Skeleton committed on `main`; gates pass
+- [ ] Human approves the signatures before the lanes start
+
+---
+
+## Task 2: Lane A: server, client, handler and 502 page  *(parallel)*
+
+**Description:** In the lane A region: `main` reads `FEED_URL` (default
+`https://news.ycombinator.com/rss` when unset or empty), builds one `reqwest::Client`
+(5 s timeout, `User-Agent: mini-news-reader/0.1`), routes `GET /` to `index` with
+`AppState`, binds `127.0.0.1:3000` and prints the address. `fetch` does `send()` →
+`error_for_status()` → `bytes()` with `?`. `index` `match`es fetch and `render`; on any
+error it logs with `eprintln!` (what failed + URL) and returns `error_page()`: `502` with
+a short HTML page saying `Could not load the feed.` and no details.
+
+**Acceptance criteria:**
+- [ ] T-7: `#[tokio::test]` calling `index` with state pointing at `http://127.0.0.1:9/`
+      returns `502` and a body containing `Could not load the feed.`
+- [ ] No `unwrap()`/`expect()` outside `main` (FR-3.3).
+- [ ] Lane A code ≈ 30 non-blank lines.
+
+**Verification:**
+- [ ] Gates pass on branch `lane-a`
+- [ ] Manual: `cargo run` prints the address; `curl -i http://127.0.0.1:3000/other` → 404
+      (do not judge the `/` output: render is still a stub)
+
+**Dependencies:** Task 1
+
+**Files likely touched:** `src/main.rs` (lane A regions only)
+
+**Estimated scope:** XS
+
+---
+
+## Task 3: Lane B: `escape` and `is_safe_url`  *(parallel)*
+
+**Description:** In the lane B region: `escape` replaces `&`, `<`, `>`, `"`, `'` (with
+`&` first). `is_safe_url` trims, then accepts only a prefix of `http://` or `https://`
+compared case-insensitively.
+
+**Acceptance criteria:**
+- [ ] Unit tests: `escape("<a href=\"x\">&'")` gives `&lt;a href=&quot;x&quot;&gt;&amp;&#39;`;
+      `&` is not double-escaped.
+- [ ] Unit tests: `is_safe_url` accepts `http://a`, `https://a`, `HTTPS://example.com/a`,
+      `"  https://a  "`; rejects `javascript:alert(1)`, `data:text/html,x`, `/relative`,
+      `""`, `ftp://a`.
+- [ ] Lane B code ≈ 12 non-blank lines.
+
+**Verification:**
+- [ ] Gates pass on branch `lane-b`
+
+**Dependencies:** Task 1
+
+**Files likely touched:** `src/main.rs` (lane B regions only)
+
+**Estimated scope:** XS
+
+---
+
+## Task 4: Lane C: `render`  *(parallel)*
+
+**Description:** In the lane C region: parse with `feed_rs::parser::parse`. Emit a full
+HTML document with the feed title (or `Mini News Reader`) in `<title>` and `<h1>`, then
+a `<ul>` with one `<li>` per entry in feed order. Entry text is the trimmed title, or
+`(untitled)` if missing or empty. If the first link's `href` passes `is_safe_url`, wrap
+the text in `<a href="…">`; otherwise plain text. Zero entries → `No headlines.` instead
+of the `<ul>`. Call `escape` on the feed title, every entry title and every URL; do not
+escape anything twice.
+
+**Acceptance criteria:**
+- [ ] T-1: 2-entry RSS fixture → feed title in `<h1>`, both entries as
+      `<a href="…">title</a>`, in fixture order.
+- [ ] T-2: Atom fixture → feed title and entries as links.
+- [ ] T-5: entry without a title → `(untitled)`; entry without a link → plain text.
+- [ ] T-6: zero-entry feed → `No headlines.`; `b"not a feed"` → `Err`.
+- [ ] Lane C code ≈ 30 non-blank lines.
+
+**Verification:**
+- [ ] Gates pass on branch `lane-c` (with lane B's stubs in place)
+
+**Dependencies:** Task 1
+
+**Files likely touched:** `src/main.rs` (lane C regions only)
+
+**Estimated scope:** XS
+
+---
+
+## Checkpoint B: lanes done
+- [ ] `lane-a`, `lane-b`, `lane-c` each pass the gates on their own and have an open PR
+- [ ] `git diff main..lane-X` shows changes only inside that lane's regions
+
+---
+
+## Task 5: Integrate, cross-cutting tests and acceptance
+
+**Description:** Merge the lane PRs into `main` in order A → B → C (rebase a lane if it
+conflicts). Then, on branch `integrate`, add T-3 and T-4, which
+test the helpers through `render`. Remove the contract scaffolding: the
+`#![allow(...)]` line, unused imports, region markers and any `STUB` tags. Measure the
+line count and simplify if over 90. Run the manual acceptance steps in requirements §4.2. Open it as the fourth PR.
+
+**Acceptance criteria:**
+- [ ] T-3: feed title, entry title and link containing `<script>`, `&`, `"`, `'` come out
+      escaped; no raw `<script>` in the output.
+- [ ] T-4: `javascript:alert(1)` link → plain text, no `href` with `javascript:`;
+      `HTTPS://example.com/a` → a link.
+- [ ] `grep -n 'STUB\|allow(dead_code\|==== lane' src/main.rs` is empty; non-test code
+      ≤ 90 lines (NFR-3); `unwrap()`/`expect()` only in `main` or tests (FR-3.3).
+- [ ] §4.2 manual steps 1–4 pass, including `FEED_URL=http://127.0.0.1:9/ cargo run`
+      → 502 page, error logged, server still running.
+
+**Verification:**
+- [ ] T-1 … T-7 and lane B's unit tests pass; clippy and fmt pass
+- [ ] Requirements §9 checklist fully ticked
+
+**Dependencies:** Tasks 2, 3, 4
+
+**Files likely touched:** `src/main.rs`
+
+**Estimated scope:** S
+
+---
+
+## Checkpoint C: V1 complete
+- [ ] FR-1 … FR-5 implemented; T-1 … T-7 pass offline
+- [ ] clippy and fmt clean; ≤ 90 non-test lines; no contract scaffolding left
+- [ ] §4.2 manual acceptance passes
+- [ ] Human review and approval before the final commit
