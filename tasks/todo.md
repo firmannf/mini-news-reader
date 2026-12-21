@@ -92,17 +92,19 @@ error it logs with `eprintln!` (what failed + URL) and returns `error_page()`: `
 a short HTML page saying `Could not load the feed.` and no details.
 
 **Acceptance criteria:**
-- [ ] T-7: `#[tokio::test]` calling `index` with state pointing at `http://127.0.0.1:9/`
+- [x] T-7: `#[tokio::test]` calling `index` with state pointing at `http://127.0.0.1:9/`
       returns `502` and a body containing `Could not load the feed.`
-- [ ] No `unwrap()`/`expect()` outside `main` (FR-3.3).
-- [ ] Lane A code ≈ 30 non-blank lines.
+- [x] No `unwrap()`/`expect()` outside `main` (FR-3.3).
+- [ ] Lane A code ≈ 30 non-blank lines. **Not met:** 54 including markers; realistic floor
+      ≈ 45 (rustfmt breaks the builder chains). Needs a decision on NFR-3, see the PR #2 table.
 
 **Verification:**
-- [ ] Red commit: new tests fail for the expected reason (output recorded)
-- [ ] Green commit: gates pass on branch `lane-a`
-- [ ] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
-- [ ] PR opened with findings and resolutions listed; approved by the user
-- [ ] Manual: `cargo run` prints the address; `curl -i http://127.0.0.1:3000/other` → 404
+- [x] Red commit: new tests fail for the expected reason (output recorded)
+- [x] Green commit: gates pass on branch `lane-a`
+- [x] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
+- [x] PR opened with findings and resolutions listed: [#2](https://github.com/firmannf/mini-news-reader/pull/2)
+- [ ] PR approved by the user
+- [x] Manual: `cargo run` prints the address; `curl -i http://127.0.0.1:3000/other` → 404
       (do not judge the `/` output: render is still a stub)
 
 **Dependencies:** Task 1
@@ -120,18 +122,19 @@ a short HTML page saying `Could not load the feed.` and no details.
 compared case-insensitively.
 
 **Acceptance criteria:**
-- [ ] Unit tests: `escape("<a href=\"x\">&'")` gives `&lt;a href=&quot;x&quot;&gt;&amp;&#39;`;
+- [x] Unit tests: `escape("<a href=\"x\">&'")` gives `&lt;a href=&quot;x&quot;&gt;&amp;&#39;`;
       `&` is not double-escaped.
-- [ ] Unit tests: `is_safe_url` accepts `http://a`, `https://a`, `HTTPS://example.com/a`,
+- [x] Unit tests: `is_safe_url` accepts `http://a`, `https://a`, `HTTPS://example.com/a`,
       `"  https://a  "`; rejects `javascript:alert(1)`, `data:text/html,x`, `/relative`,
       `""`, `ftp://a`.
-- [ ] Lane B code ≈ 12 non-blank lines.
+- [x] Lane B code ≈ 12 non-blank lines (12 without the two marker lines, 14 with them).
 
 **Verification:**
-- [ ] Red commit: new tests fail for the expected reason (output recorded)
-- [ ] Green commit: gates pass on branch `lane-b`
-- [ ] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
-- [ ] PR opened with findings and resolutions listed; approved by the user
+- [x] Red commit: new tests fail for the expected reason (output recorded)
+- [x] Green commit: gates pass on branch `lane-b`
+- [x] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
+- [x] PR opened with findings and resolutions listed: [#1](https://github.com/firmannf/mini-news-reader/pull/1)
+- [ ] PR approved by the user
 
 **Dependencies:** Task 1
 
@@ -152,18 +155,23 @@ of the `<ul>`. Call `escape` on the feed title, every entry title and every URL;
 escape anything twice.
 
 **Acceptance criteria:**
-- [ ] T-1: 2-entry RSS fixture → feed title in `<h1>`, both entries as
+- [x] T-1: 2-entry RSS fixture → feed title in `<h1>`, both entries as
       `<a href="…">title</a>`, in fixture order.
-- [ ] T-2: Atom fixture → feed title and entries as links.
-- [ ] T-5: entry without a title → `(untitled)`; entry without a link → plain text.
-- [ ] T-6: zero-entry feed → `No headlines.`; `b"not a feed"` → `Err`.
-- [ ] Lane C code ≈ 30 non-blank lines.
+- [x] T-2: Atom fixture → feed title and entries as links.
+- [x] T-5: entry without a title → `(untitled)`; entry without a link → plain text.
+- [x] T-6: zero-entry feed → `No headlines.`; `b"not a feed"` → `Err`.
+- [x] Lane C code ≈ 30 non-blank lines (31 without the two marker lines, 33 with them).
 
 **Verification:**
-- [ ] Red commit: new tests fail for the expected reason (output recorded)
-- [ ] Green commit: gates pass on branch `lane-c` (with lane B's stubs in place)
-- [ ] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
-- [ ] PR opened with findings and resolutions listed; approved by the user
+- [x] Red commit: new tests fail for the expected reason (output recorded). Caveat: the
+      first red/green pair was written together; the review-fix pair is truly red-first.
+- [x] Green commit: gates pass on branch `lane-c` (with lane B's stubs in place)
+- [x] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
+- [x] PR opened with findings and resolutions listed: [#3](https://github.com/firmannf/mini-news-reader/pull/3)
+- [ ] PR approved by the user
+- [ ] **Open question for the user:** FR-2.6 says "first link", but feed-rs also lists RSS
+      `<comments>` and Atom enclosures in `entry.links`. Keep FR-2.6 as written, or amend it
+      (PR #3, finding #2)?
 
 **Dependencies:** Task 1
 
@@ -174,9 +182,13 @@ escape anything twice.
 ---
 
 ## Checkpoint B: lanes done
-- [ ] `lane-a`, `lane-b`, `lane-c` each pass the gates on their own
-- [ ] `git diff main..lane-X` shows changes only inside that lane's regions
+- [x] `lane-a`, `lane-b`, `lane-c` each pass the gates on their own
+- [x] `git diff main..lane-X` shows changes only inside that lane's regions
 - [ ] Each lane: fresh review → findings fixed → PR open → user has reviewed it
+      (review, fixes and PRs #2, #3, #1 are done; waiting for the user's review)
+- [ ] **Open question for the user:** the three lanes together are roughly 110 non-test lines
+      (regions 54 + 14 + 33, plus shared imports and `AppState`) against the NFR-3 cap of 90 (lane A is the main cause). Relax NFR-3, restructure, or
+      accept it? Editing `docs/requirements.md` needs the user's approval.
 
 ---
 

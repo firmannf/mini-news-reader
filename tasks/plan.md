@@ -120,8 +120,9 @@ Detailed tasks with acceptance criteria are in [todo.md](todo.md).
 - [ ] Task 4: Lane C: `render` (FR-2.2–2.7; T-1, T-2, T-5, T-6)
 
 ### Checkpoint B: lanes done
-- [ ] Each lane branch passes test/clippy/fmt on its own and touched only its regions
+- [x] Each lane branch passes test/clippy/fmt on its own and touched only its regions
 - [ ] Each lane reviewed by a fresh reviewer, findings fixed, PR open and approved by the user
+      (reviewed, fixed and opened as PRs #2 (A), #3 (C), #1 (B); not yet approved by the user)
 
 ### Phase 2: Integration (sequential)
 - [ ] Task 5: Merge A and C, write T-3/T-4 (red), merge B (green), remove scaffolding, manual acceptance
