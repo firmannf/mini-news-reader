@@ -59,6 +59,66 @@ mod tests {
 
     // ==== lane B tests ====
 
+    #[test]
+    fn escape_replaces_all_five_special_characters() {
+        assert_eq!(
+            escape("<a href=\"x\">&'"),
+            "&lt;a href=&quot;x&quot;&gt;&amp;&#39;"
+        );
+    }
+
+    #[test]
+    fn escape_does_not_double_escape_ampersand() {
+        assert_eq!(escape("a & b"), "a &amp; b");
+        assert_eq!(escape("&lt;"), "&amp;lt;");
+    }
+
+    #[test]
+    fn escape_leaves_plain_text_unchanged() {
+        assert_eq!(escape("Hello, world 123"), "Hello, world 123");
+    }
+
+    #[test]
+    fn is_safe_url_accepts_http_and_https() {
+        assert!(is_safe_url("http://a"));
+        assert!(is_safe_url("https://a"));
+    }
+
+    #[test]
+    fn is_safe_url_scheme_is_case_insensitive() {
+        assert!(is_safe_url("HTTPS://example.com/a"));
+    }
+
+    #[test]
+    fn is_safe_url_trims_surrounding_whitespace() {
+        assert!(is_safe_url("  https://a  "));
+    }
+
+    #[test]
+    fn is_safe_url_rejects_other_schemes() {
+        assert!(!is_safe_url("javascript:alert(1)"));
+        assert!(!is_safe_url("data:text/html,x"));
+        assert!(!is_safe_url("ftp://a"));
+    }
+
+    #[test]
+    fn is_safe_url_rejects_relative_and_empty() {
+        assert!(!is_safe_url("/relative"));
+        assert!(!is_safe_url(""));
+    }
+
+    #[test]
+    fn is_safe_url_rejects_partial_schemes_without_panicking() {
+        assert!(!is_safe_url("http"));
+        assert!(!is_safe_url("http:/"));
+        assert!(!is_safe_url("é"));
+    }
+
+    #[test]
+    fn is_safe_url_leading_whitespace_does_not_smuggle_bad_scheme() {
+        assert!(!is_safe_url("  javascript:alert(1)"));
+    }
+
     // ==== end lane B tests ====
 
     // ==== lane C tests ====
