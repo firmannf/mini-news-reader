@@ -86,7 +86,37 @@ fn is_safe_url(url: &str) -> bool {
 // ==== lane C: render ====
 
 fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError> {
-    todo!("STUB(lane C)")
+    let feed = feed_rs::parser::parse(bytes)?;
+    let title = escape(match &feed.title {
+        Some(t) if !t.content.trim().is_empty() => t.content.trim(),
+        _ => "Mini News Reader",
+    });
+
+    let mut items = String::new();
+    for entry in &feed.entries {
+        let text = match &entry.title {
+            Some(t) if !t.content.trim().is_empty() => t.content.trim(),
+            _ => "(untitled)",
+        };
+        let text = escape(text);
+        match entry.links.first() {
+            Some(link) if is_safe_url(&link.href) => {
+                let href = escape(&link.href);
+                items.push_str(&format!("<li><a href=\"{href}\">{text}</a></li>\n"));
+            }
+            _ => items.push_str(&format!("<li>{text}</li>\n")),
+        }
+    }
+    let body = if feed.entries.is_empty() {
+        "<p>No headlines.</p>".to_string()
+    } else {
+        format!("<ul>\n{items}</ul>")
+    };
+
+    Ok(format!(
+        "<!DOCTYPE html>\n<html>\n<head><meta charset=\"utf-8\"><title>{title}</title></head>\n\
+         <body>\n<h1>{title}</h1>\n{body}\n</body>\n</html>\n"
+    ))
 }
 
 // ==== end lane C ====
@@ -130,6 +160,150 @@ mod tests {
     // ==== end lane B tests ====
 
     // ==== lane C tests ====
+
+    const RSS: &str = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Example News</title>
+  <link>http://example.com/</link>
+  <description>Example</description>
+  <item><title>First story</title><link>http://example.com/1</link></item>
+  <item><title>Second story</title><link>https://example.com/2</link></item>
+</channel></rss>"#;
+
+    #[test]
+    fn rss_renders_title_and_entries_in_order() {
+        let html = render(RSS.as_bytes()).unwrap();
+        assert!(html.contains("<title>Example News</title>"));
+        assert!(html.contains("<h1>Example News</h1>"));
+        let first = html
+            .find(r#"<a href="http://example.com/1">First story</a>"#)
+            .expect("first entry is a link");
+        let second = html
+            .find(r#"<a href="https://example.com/2">Second story</a>"#)
+            .expect("second entry is a link");
+        assert!(first < second);
+    }
+
+    const ATOM: &str = r#"<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom News</title>
+  <id>urn:uuid:feed</id>
+  <updated>2026-12-21T00:00:00Z</updated>
+  <entry>
+    <title>Atom one</title>
+    <id>urn:uuid:1</id>
+    <updated>2026-12-21T00:00:00Z</updated>
+    <link href="http://example.com/a1"/>
+  </entry>
+  <entry>
+    <title>Atom two</title>
+    <id>urn:uuid:2</id>
+    <updated>2026-12-21T00:00:00Z</updated>
+    <link href="https://example.com/a2"/>
+  </entry>
+</feed>"#;
+
+    #[test]
+    fn atom_renders_title_and_entries_as_links() {
+        let html = render(ATOM.as_bytes()).unwrap();
+        assert!(html.contains("<title>Atom News</title>"));
+        assert!(html.contains("<h1>Atom News</h1>"));
+        assert!(html.contains(r#"<a href="http://example.com/a1">Atom one</a>"#));
+        assert!(html.contains(r#"<a href="https://example.com/a2">Atom two</a>"#));
+    }
+
+    const ODD_ENTRIES: &str = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Odd</title>
+  <item><link>http://example.com/no-title</link></item>
+  <item><title>   </title><link>http://example.com/blank-title</link></item>
+  <item><title><![CDATA[  Padded title  ]]></title><link>http://example.com/padded</link></item>
+  <item><title>No link here</title></item>
+</channel></rss>"#;
+
+    #[test]
+    fn missing_or_blank_title_shows_untitled() {
+        let html = render(ODD_ENTRIES.as_bytes()).unwrap();
+        assert!(html.contains(r#"<a href="http://example.com/no-title">(untitled)</a>"#));
+        assert!(html.contains(r#"<a href="http://example.com/blank-title">(untitled)</a>"#));
+    }
+
+    // FR-2.5 end to end. Note: feed-rs 3.1.0 already trims title text (also CDATA and
+    // entity-encoded spaces), so this does not prove that `render`'s own `.trim()` works;
+    // it would only fail if the page stopped showing trimmed titles.
+    #[test]
+    fn entry_titles_are_trimmed() {
+        let html = render(ODD_ENTRIES.as_bytes()).unwrap();
+        assert!(html.contains(r#"<a href="http://example.com/padded">Padded title</a>"#));
+    }
+
+    #[test]
+    fn entry_links_to_its_first_link() {
+        let two_links = r#"<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Two links</title>
+  <id>urn:uuid:feed</id>
+  <updated>2026-12-21T00:00:00Z</updated>
+  <entry>
+    <title>Many links</title>
+    <id>urn:uuid:1</id>
+    <updated>2026-12-21T00:00:00Z</updated>
+    <link href="http://example.com/first"/>
+    <link rel="alternate" href="http://example.com/second"/>
+  </entry>
+</feed>"#;
+        let html = render(two_links.as_bytes()).unwrap();
+        assert!(html.contains(r#"<a href="http://example.com/first">Many links</a>"#));
+        assert!(!html.contains("example.com/second"));
+    }
+
+    #[test]
+    fn entry_without_link_is_plain_text() {
+        let html = render(ODD_ENTRIES.as_bytes()).unwrap();
+        assert!(html.contains("<li>No link here</li>"));
+        assert!(!html.contains(">No link here</a>"));
+    }
+
+    #[test]
+    fn feed_with_no_entries_says_no_headlines() {
+        let empty = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel><title>Empty</title></channel></rss>"#;
+        let html = render(empty.as_bytes()).unwrap();
+        assert!(html.contains("No headlines."));
+        assert!(!html.contains("<ul>"));
+        assert!(html.contains("<h1>Empty</h1>"));
+        // FR-2.3, FR-2.7: still a complete document.
+        assert!(html.starts_with("<!DOCTYPE html>"));
+        assert!(html.trim_end().ends_with("</html>"));
+    }
+
+    #[test]
+    fn bytes_that_are_not_a_feed_are_an_error() {
+        assert!(render(b"not a feed").is_err());
+    }
+
+    #[test]
+    fn feed_without_title_uses_default_title() {
+        let untitled = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <item><title>Story</title><link>http://example.com/s</link></item>
+</channel></rss>"#;
+        let html = render(untitled.as_bytes()).unwrap();
+        assert!(html.contains("<title>Mini News Reader</title>"));
+        assert!(html.contains("<h1>Mini News Reader</h1>"));
+    }
+
+    #[test]
+    fn blank_feed_title_uses_default_title() {
+        let blank = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>   </title>
+  <item><title>Story</title><link>http://example.com/s</link></item>
+</channel></rss>"#;
+        let html = render(blank.as_bytes()).unwrap();
+        assert!(html.contains("<title>Mini News Reader</title>"));
+        assert!(html.contains("<h1>Mini News Reader</h1>"));
+    }
 
     // ==== end lane C tests ====
 }
