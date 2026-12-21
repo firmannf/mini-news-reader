@@ -37,7 +37,7 @@ parallelize", Task 1 fixes:
 4. **Stub bodies** that compile, so each lane builds and tests on its own.
 
 ```rust
-#![allow(dead_code, unused_imports)] // CONTRACT: removed in Task 5
+#![allow(dead_code, unused_imports, unused_variables)] // CONTRACT: removed in Task 5
 use ...; // every import any lane needs
 
 #[derive(Clone)]
@@ -100,7 +100,7 @@ Task 0  base commit (docs/config)
         ├── Task 2  lane A: server + errors        ── T-7         ┐
         ├── Task 3  lane B: escape + is_safe_url   ── unit tests  ├─ parallel, own worktrees
         └── Task 4  lane C: render                 ── T-1,2,5,6   ┘
-              └── Task 5  integrate: merge A,B,C · T-3, T-4 · cleanup · §4.2
+              └── Task 5  integrate: merge A, C · T-3/T-4 red · merge B · green · cleanup · §4.2
 ```
 
 ## Task List
@@ -108,7 +108,7 @@ Task 0  base commit (docs/config)
 Detailed tasks with acceptance criteria are in [todo.md](todo.md).
 
 ### Phase 0: Contract (sequential)
-- [x] Task 0: Base commit of docs and config (needs your OK to commit)
+- [x] Task 0: Base commit of docs and config
 - [x] Task 1: Contract skeleton in `src/main.rs` + dependencies
 
 ### Checkpoint A: contract frozen
@@ -123,24 +123,54 @@ Detailed tasks with acceptance criteria are in [todo.md](todo.md).
 - [ ] Each lane branch passes test/clippy/fmt on its own and touched only its regions
 
 ### Phase 2: Integration (sequential)
-- [ ] Task 5: Merge lanes, add T-3/T-4, remove contract scaffolding, manual acceptance
+- [ ] Task 5: Merge A and C, write T-3/T-4 (red), merge B (green), remove scaffolding, manual acceptance
 
 ### Checkpoint C: V1 complete
 - [ ] Every box in requirements §9 is checked; human review before the final commit
 
+## Test-driven development
+
+Every lane and Task 5 work red → green → refactor, one test at a time:
+
+1. **Red:** write one test, run `cargo test`, confirm it fails *for the expected reason*.
+2. **Green:** write the smallest code that makes it pass.
+3. **Refactor:** tidy while green (fmt, clippy), then take the next test.
+
+The contract stubs give every first test a real red: lane A's T-7 and lane C's T-1 panic
+on `todo!()`; lane B's unit tests fail their assertions against the identity `escape` and
+accept-all `is_safe_url`.
+
+**Evidence in history:** each lane makes two commits, `test: … (red)` with the failing
+tests (failing output quoted in the commit body), then `feat: … (green)` with the
+implementation and all gates passing. The PR body repeats the red and green output.
+
+**T-3/T-4 get a real red through the merge order A → C → B.** With A and C merged,
+`render` is real but `escape`/`is_safe_url` are still stubs, so T-3 (raw `<script>`) and
+T-4 (`javascript:` in an `href`) fail. Merging B turns them green. Merging B last means
+T-3/T-4 would otherwise have been written after the fact and never seen to fail.
+
 ## How the lanes are run
 
-- Each lane is a subagent started with `isolation: "worktree"`, branching from the
-  Task 1 commit (`lane-a`, `lane-b`, `lane-c`). All three start in the same message.
-- Each lane prompt gives: the lane's task from `todo.md`, the contract above, and the
-  rules **"edit only your own regions; do not touch imports, `AppState`, `Cargo.toml`,
-  other lanes' regions or markers; do not change a signature (stop and report instead)"**.
-- Each lane commits on its branch, citing its FR/T IDs, pushes it and opens **one PR per
-  lane** against `main` (`origin` = `github.com/firmannf/mini-news-reader`). The PR body
-  lists the FR/T IDs it covers and the lane's line count.
-- Task 5 merges the PRs in order A → B → C. Because the lanes touch separate regions, each
-  should merge without conflicts; if one conflicts, rebase that lane branch on `main`.
-  T-3/T-4 and the cleanup land in a fourth PR (`integrate`).
+- **Who starts them:** the thread running Phase 1, with three `delegate_task` calls in one
+  message, each with its own worktree (`isolation: "worktree"`), branching from `main`
+  at the Task 1 commit. Branches: `lane-a`, `lane-b`, `lane-c`. Same model, no polling:
+  wait for the completion notices.
+- **Briefs are self-contained.** A child does not see the planning conversation. Each
+  brief gives: the lane's task text from `todo.md`, the contract above, the TDD steps
+  above, the lane rules from `todo.md`, the commands (with `export PATH=...`), and what to
+  report (branch, red and green SHAs, gate results, lane line count).
+- **Skills are not in the worktree.** `.claude/` is untracked, so a worktree has no
+  `.claude/skills/`. Inline the TDD steps in the brief and, optionally, point to
+  `/Users/firmannf/PersonalProjects/mini-news-reader/.claude/skills/test-driven-development/SKILL.md`.
+- **Stop rule:** a lane that needs a signature, import or `Cargo.toml` change stops and
+  reports instead of making it. The contract is amended on `main` and lanes rebase.
+- **After the lanes:** the parent checks `git diff main..lane-X` touches only that lane's
+  regions, then opens one PR per lane against `main` (`origin` =
+  `github.com/firmannf/mini-news-reader`; `gh` is not installed, so use T3's
+  pull-request tool) and links them. PR bodies list FR/T IDs, red/green output and line
+  count.
+- **Merging (Task 5):** A → C → B, asking before each merge. If one conflicts, rebase
+  that lane on `main`. T-3/T-4 and the cleanup land in a fourth PR (`integrate`).
 
 ## Risks and Mitigations
 
@@ -148,8 +178,9 @@ Detailed tasks with acceptance criteria are in [todo.md](todo.md).
 |---|---|---|
 | Merge conflicts in the shared file | High | Imports, deps and signatures frozen in Task 1; marker lines between regions; lanes forbidden from touching others' regions. |
 | A lane needs a signature change | Med | Lane stops and reports; the contract is amended on `main` and the other lanes rebase. |
-| Stubs hide integration bugs (e.g. lane C double-escapes, or forgets to call `is_safe_url`) | Med | T-3 and T-4 run only after the merge, in Task 5, end to end through `render`. |
-| Insecure stubs reach a live run | Med | No `cargo run` against a live feed until Task 5; `grep STUB` must be empty before the final commit. |
+| Stubs hide integration bugs (e.g. lane C double-escapes, or forgets to call `is_safe_url`) | Med | T-3 and T-4 run end to end through `render` in Task 5, red before B merges and green after. |
+| Insecure stubs reach a live run | Med | `main` holds stub helpers between merging C and merging B; don't `cargo run` against a live feed until B is merged. |
+| Tests written after the code (not real TDD) | Med | Two commits per lane (red, then green); merge order A → C → B gives T-3/T-4 a real red. |
 | Crates don't compile together on edition 2024 | High | Task 1 adds all four and runs `cargo build` before any lane starts. |
 | `feed-rs` field shapes differ from assumptions | Med | Lane C writes T-1 against a real fixture first. |
 | Lanes together exceed 90 lines (NFR-3) | Med | Per-lane budget above; each lane reports its count; Task 5 simplifies if needed. |
@@ -161,3 +192,5 @@ Detailed tasks with acceptance criteria are in [todo.md](todo.md).
 - Task 0 commits docs, config, `tasks/` and `src/` to `main` and pushes it to `origin`.
   `.claude/`, `.agents/` and `skills-lock.json` stay untracked.
 - One PR per lane, plus an integration PR.
+- Contract signatures approved; work test-first (TDD); merge order A → C → B.
+- Phase 1 is started from a separate T3 Code thread, not the planning thread.

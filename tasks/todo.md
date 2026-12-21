@@ -14,6 +14,11 @@ sed '/#\[cfg(test)\]/q' src/main.rs | sed '$d' | grep -cv '^\s*$'
 Every task's Definition of Done: the three quality gates pass, the task's tests fail
 without the change and pass with it, and the commit message cites the FR/T IDs.
 
+**TDD (all tasks from 2 on):** one test at a time, red → green → refactor. Run the test
+and see it fail for the expected reason before writing the code. Lanes make two commits:
+`test: … (red)` with the failing output in the commit body, then `feat: … (green)`.
+Details in [plan.md](plan.md#test-driven-development).
+
 **Lane rules (Tasks 2–4):** work on branch `lane-a`/`lane-b`/`lane-c` from `main`;
 push it and open one PR against `main`. Edit only your own `==== lane X ====` regions in
 `src/main.rs`. Do not change imports, `AppState`, `Cargo.toml`, `Cargo.lock`, the
@@ -60,7 +65,7 @@ signatures with `STUB` bodies, and the six region markers (three in code, three 
 
 **Verification:**
 - [x] `cargo build`, `cargo test`, `cargo clippy -- -D warnings`, `cargo fmt --check` pass
-- [ ] Human approves the signatures (Checkpoint A)
+- [x] Human approves the signatures (Checkpoint A)
 
 **Dependencies:** Task 0
 
@@ -72,7 +77,7 @@ signatures with `STUB` bodies, and the six region markers (three in code, three 
 
 ## Checkpoint A: contract frozen
 - [x] Skeleton committed on `main`; gates pass
-- [ ] Human approves the signatures before the lanes start
+- [x] Human approves the signatures before the lanes start
 
 ---
 
@@ -93,7 +98,8 @@ a short HTML page saying `Could not load the feed.` and no details.
 - [ ] Lane A code ≈ 30 non-blank lines.
 
 **Verification:**
-- [ ] Gates pass on branch `lane-a`
+- [ ] Red commit: new tests fail for the expected reason (output recorded)
+- [ ] Green commit: gates pass on branch `lane-a`
 - [ ] Manual: `cargo run` prints the address; `curl -i http://127.0.0.1:3000/other` → 404
       (do not judge the `/` output: render is still a stub)
 
@@ -120,7 +126,8 @@ compared case-insensitively.
 - [ ] Lane B code ≈ 12 non-blank lines.
 
 **Verification:**
-- [ ] Gates pass on branch `lane-b`
+- [ ] Red commit: new tests fail for the expected reason (output recorded)
+- [ ] Green commit: gates pass on branch `lane-b`
 
 **Dependencies:** Task 1
 
@@ -149,7 +156,8 @@ escape anything twice.
 - [ ] Lane C code ≈ 30 non-blank lines.
 
 **Verification:**
-- [ ] Gates pass on branch `lane-c` (with lane B's stubs in place)
+- [ ] Red commit: new tests fail for the expected reason (output recorded)
+- [ ] Green commit: gates pass on branch `lane-c` (with lane B's stubs in place)
 
 **Dependencies:** Task 1
 
@@ -165,15 +173,19 @@ escape anything twice.
 
 ---
 
-## Task 5: Integrate, cross-cutting tests and acceptance
+## Task 5: Integrate (A → C → B), T-3/T-4 red then green, cleanup and acceptance
 
-**Description:** Merge the lane PRs into `main` in order A → B → C (rebase a lane if it
-conflicts). Then, on branch `integrate`, add T-3 and T-4, which
-test the helpers through `render`. Remove the contract scaffolding: the
-`#![allow(...)]` line, unused imports, region markers and any `STUB` tags. Measure the
-line count and simplify if over 90. Run the manual acceptance steps in requirements §4.2. Open it as the fourth PR.
+**Description:** Merge PR `lane-a`, then PR `lane-c` (ask before each merge; rebase a lane
+if it conflicts). On branch `integrate` from `main`, write T-3 and T-4 and run them: with
+the stub helpers still in place they must **fail** (raw `<script>`, a `javascript:`
+`href`). Commit that as `test: … (red)`. Merge PR `lane-b`, rebase `integrate` onto
+`main`, and confirm T-3/T-4 **pass**. Then remove the contract scaffolding (the
+`#![allow(...)]` line, unused imports, region markers, `STUB` tags), measure the line
+count and simplify if over 90, and run the manual acceptance steps in requirements §4.2.
+Open `integrate` as the fourth PR, with the red and green output in its body.
 
 **Acceptance criteria:**
+- [ ] T-3 and T-4 seen failing before `lane-b` is merged (output recorded).
 - [ ] T-3: feed title, entry title and link containing `<script>`, `&`, `"`, `'` come out
       escaped; no raw `<script>` in the output.
 - [ ] T-4: `javascript:alert(1)` link → plain text, no `href` with `javascript:`;
