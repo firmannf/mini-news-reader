@@ -200,11 +200,11 @@ async fn index(State(app): State<AppState>) -> (StatusCode, Html<String>) {
 
 ## 9. Success criteria (V1 is done when)
 
-- [ ] FR-1 … FR-5 are implemented in `src/main.rs`.
-- [ ] T-1 … T-7 pass with `cargo test`, offline.
-- [ ] `cargo clippy -- -D warnings` and `cargo fmt --check` pass.
-- [ ] Non-test code is 100 lines or fewer (NFR-3).
-- [ ] The manual acceptance steps in §4.2 pass.
+- [x] FR-1 … FR-5 are implemented in `src/main.rs`.
+- [x] T-1 … T-7 pass with `cargo test`, offline.
+- [x] `cargo clippy -- -D warnings` and `cargo fmt --check` pass.
+- [x] Non-test code is 100 lines or fewer (NFR-3).
+- [x] The manual acceptance steps in §4.2 pass.
 
 ## 10. Out of scope (deferred to later versions)
 
