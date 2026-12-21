@@ -22,7 +22,6 @@ Before reporting a change as done, run test, clippy and the format check, and sa
   `reqwest` and `feed-rs` (NFR-1). Write small helpers by hand instead of adding a crate,
   including dev-dependencies.
 - Put all code in `src/main.rs`, with tests in a `#[cfg(test)] mod tests` at the bottom (NFR-2).
-- Aim for about 40 lines; 60–90 lines of non-test code is fine when correctness needs it (NFR-3).
 
 ## Code conventions
 - Keep fetching in the handler and make rendering a pure function over bytes,

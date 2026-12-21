@@ -126,11 +126,16 @@ Detailed tasks with acceptance criteria are in [todo.md](todo.md).
 
 ### Phase 2: Integration (sequential)
 - [x] Task 5: Merge A and C, write T-3/T-4 (red), merge B (green), remove scaffolding, manual acceptance
-      (done on branch `integrate`, PR #5, waiting for the user's review; see "Phase 2 outcome" below)
+      (done on branch `integrate`, merged as PR #5; see "Phase 2 outcome" below)
 
 ### Checkpoint C: V1 complete
-- [ ] Every box in requirements §9 is checked; human review before the final commit
-      (waiting for PR #5 and PR #7: non-test code is 99 lines, within the new NFR-3 cap of 100; see "Phase 2 outcome")
+- [x] Every box in requirements §9 is checked; human review before the final commit
+      (PRs #5, #6, #7 merged; verified on `main` at `763a5be`: 28 tests, clippy and fmt clean,
+      99 non-test lines ≤ 100, §4.2 passed including a browser click-through; results in
+      [todo.md](todo.md#checkpoint-c-results-2026-12-21-merged-main-at-763a5be); human review is
+      the Checkpoint C PR, branch `docs/checkpoint-c`)
+- [ ] Open, not decided: FR-2.6 "first link" vs feed-rs listing RSS `<comments>` and Atom
+      enclosures in `entry.links` (lane C, PR #3 finding #2)
 
 ## Test-driven development
 

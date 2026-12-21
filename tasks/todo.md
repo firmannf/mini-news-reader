@@ -227,8 +227,9 @@ Then run the same pipeline as the lanes: fresh-context review → fix findings �
 - [x] T-1 … T-7 and lane B's unit tests pass (28 tests); clippy and fmt pass
 - [x] Fresh-context review (Opus 5, effort high) of `integrate` done and findings resolved
       (no Critical; two Required fixed in PR #5)
-- [ ] PR [#5](https://github.com/firmannf/mini-news-reader/pull/5) approved by the user
-- [ ] Requirements §9 checklist fully ticked (needs PR #5 and PR #7 merged)
+- [x] PR [#5](https://github.com/firmannf/mini-news-reader/pull/5) approved by the user and merged
+- [x] Requirements §9 checklist fully ticked (PRs #5, #6 and #7 merged; ticked in the
+      Checkpoint C PR, branch `docs/checkpoint-c`)
 
 **Dependencies:** Tasks 2, 3, 4
 
@@ -241,6 +242,50 @@ Then run the same pipeline as the lanes: fresh-context review → fix findings �
 ## Checkpoint C: V1 complete
 - [x] FR-1 … FR-5 implemented; T-1 … T-7 pass offline
 - [x] clippy and fmt clean; no contract scaffolding left; non-test lines within the NFR-3 cap
-      (99 ≤ 100, once PR #7 is merged)
+      (99 ≤ 100; PR #7 merged)
 - [x] §4.2 manual acceptance passes
-- [ ] Human review and approval before the final commit
+- [x] Human review and approval before the final commit (the user's approval and merge of
+      the Checkpoint C PR, branch `docs/checkpoint-c`)
+
+### Checkpoint C results (2026-12-21, merged `main` at `763a5be`)
+
+Preconditions: PRs #5 (`integrate`), #7 (NFR-3 cap 90 → 100) and #6 (tasks status) are merged.
+
+| Check | Result |
+|---|---|
+| `cargo test` | 28 passed, 0 failed (T-1 … T-7 all present) |
+| `cargo clippy -- -D warnings` | exit 0, no warnings |
+| `cargo fmt --check` | exit 0 |
+| Non-test lines (NFR-3) | 99 (cap 100) |
+| `grep -n 'STUB\|allow(\|==== \|CONTRACT' src/main.rs` | no matches |
+| `unwrap()`/`expect()` (FR-3.3) | only in `main` (lines 23, 30, 31, 32) and tests |
+| `Cargo.toml` (NFR-1) | axum 0.8, tokio (macros, rt-multi-thread), reqwest, feed-rs; no dev-dependencies |
+| Code files (NFR-2) | `src/main.rs` only |
+
+T-id → test:
+
+| ID | Test(s) |
+|---|---|
+| T-1 | `rss_renders_title_and_entries_in_order` |
+| T-2 | `atom_renders_title_and_entries_as_links` |
+| T-3 | `feed_and_entry_titles_are_escaped`, `link_url_is_escaped` |
+| T-4 | `javascript_link_is_plain_text`, `uppercase_https_link_is_a_link` |
+| T-5 | `missing_or_blank_title_shows_untitled`, `entry_without_link_is_plain_text` |
+| T-6 | `feed_with_no_entries_says_no_headlines`, `bytes_that_are_not_a_feed_are_an_error` |
+| T-7 | `index_returns_502_when_fetch_fails` |
+
+§4.2 manual acceptance:
+
+1. `cargo run` printed `Listening on http://127.0.0.1:3000`. Pass.
+2. `GET /` → `200`, `content-type: text/html; charset=utf-8`, `<h1>Hacker News</h1>`, 30 live
+   headlines. Pass.
+3. Click-through in the preview browser: clicking "Formal Methods Theater" opened
+   `https://buttondown.com/hillelwayne/archive/formal-methods-theater/` in the same tab. Pass.
+4. `FEED_URL=http://127.0.0.1:9/ cargo run`: `GET /` → `502` with `Could not load the feed.`;
+   stderr logged `fetch http://127.0.0.1:9/: error sending request for url (http://127.0.0.1:9/)`;
+   a second request also got `502`, so the server kept running. Pass.
+
+Also: `GET /other` → `404` in both runs. All servers were stopped afterwards.
+
+Still open (not decided here): the lane C question on FR-2.6 "first link" vs feed-rs listing
+RSS `<comments>` and Atom enclosures in `entry.links` (Task 4).
