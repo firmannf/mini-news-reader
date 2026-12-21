@@ -154,8 +154,12 @@ T-3/T-4 would otherwise have been written after the fact and never seen to fail.
 
 - **Who starts them:** the thread running Phase 1, with three `delegate_task` calls in one
   message, each with its own worktree (`isolation: "worktree"`), branching from `main`
-  at the Task 1 commit. Branches: `lane-a`, `lane-b`, `lane-c`. Same model, no polling:
-  wait for the completion notices.
+  at the Task 1 commit. Branches: `lane-a`, `lane-b`, `lane-c`. No polling: wait for
+  the completion notices.
+- **Model (pinned, user decision 2026-12-21):** every implementation `delegate_task`
+  (the three lanes, and any agent fixing a large review finding) sets
+  `target: { provider: claudeAgent, model: claude-sonnet-5-5, options: { effort: "high" } }`.
+  Do not let them inherit the parent thread's model.
 - **Briefs are self-contained.** A child does not see the planning conversation. Each
   brief gives: the lane's task text from `todo.md`, the contract above, the TDD steps
   above, the lane rules from `todo.md`, the commands (with `export PATH=...`), and what to
@@ -192,8 +196,8 @@ subagents, and nested review is not supported (`doubt-driven-development`).
 **Model (pinned, user decision 2026-12-21):** every review `delegate_task` sets
 `target: { provider: claudeAgent, model: claude-opus-5, options: { effort: "high" } }`.
 Do not let reviewers inherit the parent thread's model. The point is a second opinion
-from a different model, so lane agents and fix agents must **not** run Opus 5 (default:
-Opus 5.5, `claude-opus-5-5`). Any re-review after a Critical fix uses the same pinned
+from a different model: implementation agents run Sonnet 5.5 (see "How the lanes are
+run"). Any re-review after a Critical fix uses the same pinned
 reviewer model.
 
 The reviewer gets only the **artifact and the contract**, not the journey:
@@ -246,5 +250,6 @@ explicitly declined with a reason in the PR; Optional and Nit are the parent's c
 - Phase 1 is started from a separate T3 Code thread, not the planning thread.
 - Per lane and for `integrate`: fresh-context review → fix findings → open PR → the user
   reviews the PR → merge only after the user approves.
-- Reviewers run **Claude Opus 5, effort high**; writers (lanes, fixes) run Opus 5.5, so
-  review is a different model's second opinion.
+- Implementation agents (lanes, large fixes) run **Claude Sonnet 5.5, effort high**;
+  reviewers run **Claude Opus 5, effort high**, so review is a different model's second
+  opinion.
