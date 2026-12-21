@@ -1,5 +1,3 @@
-#![allow(dead_code, unused_imports, unused_variables)] // CONTRACT: removed in Task 5
-
 use axum::{Router, body::Bytes, extract::State, http::StatusCode, response::Html, routing::get};
 use std::time::Duration;
 
@@ -8,8 +6,6 @@ struct AppState {
     client: reqwest::Client,
     feed_url: String,
 }
-
-// ==== lane A: server ====
 
 #[tokio::main]
 async fn main() {
@@ -69,10 +65,6 @@ fn error_page() -> (StatusCode, Html<String>) {
     (StatusCode::BAD_GATEWAY, Html(html.to_string()))
 }
 
-// ==== end lane A ====
-
-// ==== lane B: safety helpers ====
-
 // `&` goes first so the `&` in the other replacements is not escaped twice.
 fn escape(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -86,10 +78,6 @@ fn is_safe_url(url: &str) -> bool {
     let url = url.trim().to_ascii_lowercase();
     url.starts_with("http://") || url.starts_with("https://")
 }
-
-// ==== end lane B ====
-
-// ==== lane C: render ====
 
 fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError> {
     let feed = feed_rs::parser::parse(bytes)?;
@@ -125,14 +113,10 @@ fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError> {
     ))
 }
 
-// ==== end lane C ====
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use axum::response::IntoResponse;
-
-    // ==== lane A tests ====
 
     // T-7: a feed that cannot be fetched gives a 502 page without error details.
     #[tokio::test]
@@ -158,10 +142,6 @@ mod tests {
         assert!(!body.contains("127.0.0.1"));
         assert!(!body.to_lowercase().contains("refused"));
     }
-
-    // ==== end lane A tests ====
-
-    // ==== lane B tests ====
 
     #[test]
     fn escape_replaces_all_five_special_characters() {
@@ -243,10 +223,6 @@ mod tests {
     fn is_safe_url_leading_whitespace_does_not_smuggle_bad_scheme() {
         assert!(!is_safe_url("  javascript:alert(1)"));
     }
-
-    // ==== end lane B tests ====
-
-    // ==== lane C tests ====
 
     const RSS: &str = r#"<?xml version="1.0"?>
 <rss version="2.0"><channel>
@@ -391,10 +367,6 @@ mod tests {
         assert!(html.contains("<title>Mini News Reader</title>"));
         assert!(html.contains("<h1>Mini News Reader</h1>"));
     }
-
-    // ==== end lane C tests ====
-
-    // ==== T-3, T-4 (through render) ====
 
     // T-3 (FR-4.1): the feed title and an entry title are escaped, not written raw.
     #[test]
