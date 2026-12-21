@@ -393,4 +393,71 @@ mod tests {
     }
 
     // ==== end lane C tests ====
+
+    // ==== T-3, T-4 (through render) ====
+
+    // T-3 (FR-4.1): the feed title and an entry title are escaped, not written raw.
+    #[test]
+    fn feed_and_entry_titles_are_escaped() {
+        let evil = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>&lt;script&gt;alert(1)&lt;/script&gt; &amp; "feed" 'x'</title>
+  <item><title>&lt;script&gt;alert(2)&lt;/script&gt; &amp; "item" 'y'</title>
+        <link>http://example.com/1</link></item>
+</channel></rss>"#;
+        let html = render(evil.as_bytes()).unwrap();
+        assert!(!html.contains("<script>"), "raw <script> in output");
+        let feed = "&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;feed&quot; &#39;x&#39;";
+        let item = "&lt;script&gt;alert(2)&lt;/script&gt; &amp; &quot;item&quot; &#39;y&#39;";
+        assert!(html.contains(&format!("<title>{feed}</title>")));
+        assert!(html.contains(&format!("<h1>{feed}</h1>")));
+        assert!(html.contains(&format!(r#"<a href="http://example.com/1">{item}</a>"#)));
+    }
+
+    // T-3 (FR-4.1): a link URL is escaped too, so it cannot break out of the href attribute.
+    // feed-rs rewrites a URL it can parse (it percent-encodes `<` and `'` in a query), but keeps one it
+    // cannot parse as written. The `<script>` in the host makes this URL unparseable, so
+    // `render` really receives the raw `&`, `"`, `'` and `<`.
+    #[test]
+    fn link_url_is_escaped() {
+        let feed = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Links</title>
+  <item><title>Story</title><link>http://ex&lt;script&gt;ample.com/?a=1&amp;b="2"&amp;c='3'</link></item>
+</channel></rss>"#;
+        let html = render(feed.as_bytes()).unwrap();
+        assert!(!html.contains("<script>"), "raw <script> in output");
+        let href = "http://ex&lt;script&gt;ample.com/?a=1&amp;b=&quot;2&quot;&amp;c=&#39;3&#39;";
+        assert!(html.contains(&format!(r#"<a href="{href}">Story</a>"#)));
+    }
+
+    // T-4 (FR-2.6, FR-4.2): an unsafe URL is never put in an href; the title stays as text.
+    #[test]
+    fn javascript_link_is_plain_text() {
+        let feed = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Unsafe</title>
+  <item><title>Click me</title><link>javascript:alert(1)</link></item>
+</channel></rss>"#;
+        let html = render(feed.as_bytes()).unwrap();
+        assert!(!html.contains("javascript:"), "javascript: URL in output");
+        assert!(!html.contains("<a "), "unsafe entry became a link");
+        assert!(html.contains("<li>Click me</li>"));
+    }
+
+    // T-4 (FR-4.2): the scheme check ignores case. feed-rs lower-cases the scheme of a URL it
+    // can parse, so the second entry (invalid port, kept as written) is the one that really
+    // reaches `is_safe_url` as `HTTPS://`.
+    #[test]
+    fn uppercase_https_link_is_a_link() {
+        let feed = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Shouting</title>
+  <item><title>Loud</title><link>HTTPS://example.com/a</link></item>
+  <item><title>Louder</title><link>HTTPS://example.com:x/b</link></item>
+</channel></rss>"#;
+        let html = render(feed.as_bytes()).unwrap();
+        assert!(html.contains(r#"<a href="https://example.com/a">Loud</a>"#));
+        assert!(html.contains(r#"<a href="HTTPS://example.com:x/b">Louder</a>"#));
+    }
 }
