@@ -9,7 +9,7 @@ Build a single-file Rust + Axum app (`src/main.rs`) that serves one route, `GET 
 News) with a shared `reqwest::Client`, parses it with `feed-rs` inside a pure
 `render(&[u8])` function, and returns an HTML list of headlines. Any fetch or parse failure
 returns a generic `502` page and logs the details with `eprintln!`. Done means FR-1 … FR-5,
-tests T-1 … T-7, clean clippy/fmt, ≤ 90 non-test lines and the §4.2 manual checks.
+tests T-1 … T-7, clean clippy/fmt, ≤ 100 non-test lines (NFR-3, raised from 90 in PR #7) and the §4.2 manual checks.
 
 This version of the plan is shaped for **parallel work**: a short sequential contract
 task, then three lanes that run at the same time in separate git worktrees, then a
@@ -89,7 +89,7 @@ merged lane B and passed T-3/T-4.
 - **Dependencies** (NFR-1): exactly `axum = "0.8"`, `tokio` (`macros`, `rt-multi-thread`),
   `reqwest`, `feed-rs`, all added in Task 1. These are named by the spec, so adding them
   is not a "new crate" needing approval. No lane touches `Cargo.toml` or `Cargo.lock`.
-- **Line budget** (NFR-3, max 90 non-test lines): lane A ≈ 30, lane B ≈ 12,
+- **Line budget** (NFR-3, max 100 non-test lines; was 90 until PR #7): lane A ≈ 30, lane B ≈ 12,
   lane C ≈ 30, shared ≈ 10. Markers and the `allow` are removed in Task 5.
 
 ## Dependency graph
@@ -115,20 +115,22 @@ Detailed tasks with acceptance criteria are in [todo.md](todo.md).
 - [x] Skeleton builds; clippy and fmt pass; human approves the signatures
 
 ### Phase 1: Parallel lanes (one worktree and one agent each)
-- [ ] Task 2: Lane A: server, client, `FEED_URL`, handler, 502 page (FR-1, FR-3, FR-5; T-7)
-- [ ] Task 3: Lane B: `escape` and `is_safe_url` (FR-4; helper unit tests)
-- [ ] Task 4: Lane C: `render` (FR-2.2–2.7; T-1, T-2, T-5, T-6)
+- [x] Task 2: Lane A: server, client, `FEED_URL`, handler, 502 page (FR-1, FR-3, FR-5; T-7), merged as #2
+- [x] Task 3: Lane B: `escape` and `is_safe_url` (FR-4; helper unit tests), merged as #1
+- [x] Task 4: Lane C: `render` (FR-2.2–2.7; T-1, T-2, T-5, T-6), merged as #3
 
 ### Checkpoint B: lanes done
 - [x] Each lane branch passes test/clippy/fmt on its own and touched only its regions
-- [ ] Each lane reviewed by a fresh reviewer, findings fixed, PR open and approved by the user
-      (reviewed, fixed and opened as PRs #2 (A), #3 (C), #1 (B); not yet approved by the user)
+- [x] Each lane reviewed by a fresh reviewer, findings fixed, PR open and approved by the user
+      (PRs #2 (A), #3 (C), #1 (B) reviewed, fixed, approved and merged in that order A → C → B)
 
 ### Phase 2: Integration (sequential)
-- [ ] Task 5: Merge A and C, write T-3/T-4 (red), merge B (green), remove scaffolding, manual acceptance
+- [x] Task 5: Merge A and C, write T-3/T-4 (red), merge B (green), remove scaffolding, manual acceptance
+      (done on branch `integrate`, PR #5, waiting for the user's review; see "Phase 2 outcome" below)
 
 ### Checkpoint C: V1 complete
 - [ ] Every box in requirements §9 is checked; human review before the final commit
+      (waiting for PR #5 and PR #7: non-test code is 99 lines, within the new NFR-3 cap of 100; see "Phase 2 outcome")
 
 ## Test-driven development
 
@@ -188,6 +190,25 @@ T-3/T-4 would otherwise have been written after the fact and never seen to fail.
 - **Merging (Task 5):** A → C → B, each only after the user has approved its PR. If one conflicts, rebase
   that lane on `main`. T-3/T-4 and the cleanup land in a fourth PR (`integrate`).
 
+## Phase 2 outcome (2026-12-21)
+
+All three lanes were merged (A → C → B) before Task 5 started, so T-3/T-4 could not get their
+red from the merge order as planned. Instead the `integrate` agent proved the red by
+temporarily replacing `escape` with identity and `is_safe_url` with `true` in the working
+copy only (never committed), saw T-3/T-4 fail for the expected reasons (raw `<script>`, a
+`javascript:` href), restored the real helpers, and quoted both runs in the commit body and
+PR #5. The plan's merge-order trick is therefore not needed again; the stub-and-restore
+check is the fallback when the helpers are already merged.
+
+- `integrate` ([PR #5](https://github.com/firmannf/mini-news-reader/pull/5)): T-3/T-4 added,
+  scaffolding removed, `render` simplified, 28 tests, clippy and fmt clean.
+- Review (Opus 5, effort high): no Critical findings; two Required findings (missing `<ul>`
+  assertion, escaping hidden behind a misleading helper name) fixed in PR #5.
+- Non-test lines: 109 on main → 99. NFR-3 said max 90; at the user's request
+  [PR #7](https://github.com/firmannf/mini-news-reader/pull/7) raises it to 100 in
+  `docs/requirements.md` (pending the user's merge), so 99 is within the cap.
+- §4.2 manual acceptance passed. Click-through was checked with `curl`, not in a browser.
+
 ## Review step
 
 Who: a fresh-context reviewer started with `delegate_task` by the parent thread, one per
@@ -220,7 +241,7 @@ Focus per lane:
 - **C:** every feed string escaped exactly once, `is_safe_url` called for every link,
   `(untitled)` and trimming, `No headlines.`, entry order (FR-2); tests are meaningful
   (would they catch a regression?).
-- **integrate:** T-3/T-4 really saw red; no scaffolding left; ≤ 90 lines; nothing in the
+- **integrate:** T-3/T-4 really saw red; no scaffolding left; ≤ 100 lines (NFR-3); nothing in the
   final file contradicts the requirements.
 
 The reviewer does not edit code. Critical and Required findings must be fixed or
@@ -238,7 +259,7 @@ explicitly declined with a reason in the PR; Optional and Nit are the parent's c
 | Tests written after the code (not real TDD) | Med | Two commits per lane (red, then green); merge order A → C → B gives T-3/T-4 a real red. |
 | Crates don't compile together on edition 2024 | High | Task 1 adds all four and runs `cargo build` before any lane starts. |
 | `feed-rs` field shapes differ from assumptions | Med | Lane C writes T-1 against a real fixture first. |
-| Lanes together exceed 90 lines (NFR-3) | Med | Per-lane budget above; each lane reports its count; Task 5 simplifies if needed. |
+| Lanes together exceed the NFR-3 cap (90, now 100) | Med | Per-lane budget above; each lane reports its count; Task 5 simplifies if needed. |
 | Overhead outweighs the gain | Low | Accepted: the point is to exercise the skill's parallel workflow. Sequentially this is ~5 XS tasks. |
 | `cargo` not on `PATH` for agents | Low | Lane prompts include the `export PATH` line. |
 
