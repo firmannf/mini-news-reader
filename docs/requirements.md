@@ -27,7 +27,8 @@ HTML page at `http://127.0.0.1:3000`. Every headline links to the original artic
 | Timeout + User-Agent | In V1 (promoted from intent.md's "optional next step 3") |
 | Incomplete entries | Keep them: fallback title, title shown as plain text if the link is missing or unsafe |
 | Link target | Same tab (plain `<a href>`) |
-| Size budget | Aim for about 40 non-test lines; up to 100 is fine when correctness needs it (raised from 90 on 2026-12-21: the readable integrated version is 99 lines) |
+| Size budget | Aim for about 40 non-test lines; up to 200 is fine when correctness needs it (raised from 90 to 100 on 2026-12-21 for the readable integrated version, then to 200 the same day for the JSON endpoint, FR-6) |
+| JSON endpoint | `GET /api/headlines`, added 2026-12-21; JSON written by hand, no `serde` (FR-6) |
 
 ## 2. Functional requirements
 
@@ -35,7 +36,8 @@ HTML page at `http://127.0.0.1:3000`. Every headline links to the original artic
 
 - **FR-1.1** `cargo run` starts a server bound to `127.0.0.1:3000` and prints the address it
   listens on.
-- **FR-1.2** `GET /` is the only route. Any other path gets Axum's default `404`.
+- **FR-1.2** The routes are `GET /` (FR-2) and `GET /api/headlines` (FR-6). Any other path
+  gets Axum's default `404`.
 - **FR-1.3** The feed URL is read once at startup from the `FEED_URL` environment variable.
   If it is unset or empty, the default `https://news.ycombinator.com/rss` is used.
 
@@ -83,8 +85,25 @@ HTML page at `http://127.0.0.1:3000`. Every headline links to the original artic
 
 - **FR-5.1** One `reqwest::Client` is built in `main` with a 5-second timeout and the header
   `User-Agent: mini-news-reader/0.1`.
-- **FR-5.2** The client and the feed URL go to the handler through Axum `State`. No client is
+- **FR-5.2** The client and the feed URL go to the handlers through Axum `State`. No client is
   built per request.
+
+### FR-6 JSON headlines (`GET /api/headlines`)
+
+- **FR-6.1** Each request downloads and parses the feed exactly as `GET /` does (FR-2.1, FR-2.2).
+- **FR-6.2** On success the response is `200` with `Content-Type: application/json` and a body
+  of the form `{"title":"…","headlines":[{"title":"…","url":"…"},…]}`. The titles and the
+  order of entries follow the same rules as the HTML page (FR-2.3–FR-2.5). A feed with zero
+  entries gives `"headlines":[]`.
+- **FR-6.3** `url` is the entry's article link chosen as in FR-2.6. It is a string only if it
+  is safe (FR-4.2); otherwise it is `null`. No entry is dropped.
+- **FR-6.4** The JSON is written by hand (no `serde`, NFR-1). Every string goes through a
+  hand-written `json_escape` helper that puts a `\` before `"` and `\`, and writes control
+  characters below U+0020 as `\u00XX` (a newline becomes `\u000a`). Strings are not
+  HTML-escaped.
+- **FR-6.5** The errors of FR-3.1 produce a `502` with `Content-Type: application/json` and the
+  body `{"error":"Could not load the feed."}`. FR-3.2 and FR-3.3 apply: details only in the
+  log, no panics.
 
 ## 3. Non-functional requirements
 
@@ -93,16 +112,18 @@ HTML page at `http://127.0.0.1:3000`. Every headline links to the original artic
   dev-dependencies. Small helpers such as `escape` are written by hand.
 - **NFR-2 Single file.** All code is in `src/main.rs`, with tests in a
   `#[cfg(test)] mod tests` at the bottom.
-- **NFR-3 Size.** Aim for about 40 lines of non-test code. 60–100 lines is fine when
+- **NFR-3 Size.** Aim for about 40 lines of non-test code. 60–200 lines is fine when
   correctness needs it. Tests don't count toward this.
 - **NFR-4 Bounded latency.** A slow or unresponsive feed can't hang a request much longer
   than the 5 s client timeout (FR-5.1).
 - **NFR-5 Polite client.** Outgoing requests identify the app with its User-Agent (FR-5.1).
 - **NFR-6 Quality gates.** `cargo test`, `cargo clippy -- -D warnings` and `cargo fmt --check`
   all pass.
-- **NFR-7 Testable shape.** Fetching stays in the handler. Rendering is a pure function over
+- **NFR-7 Testable shape.** Fetching stays in the handlers. Rendering is a pure function over
   the response bytes:
-  `fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError>`.
+  `fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError>`, and
+  `fn render_json(bytes: &[u8])` with the same return type. Both use a shared pure `parse`
+  step that picks titles and safe links once.
 - **NFR-8 Readability.** This is a learning project: plain, readable code over clever code.
   No macros or abstractions beyond what the features need.
 
@@ -121,6 +142,9 @@ The tests use inline RSS/Atom fixture strings and never touch a live feed.
 | T-5 | FR-2.5, FR-2.6 | An entry with no title shows `(untitled)`. An entry with no link shows its title as plain text. An RSS `<comments>` link or an Atom link with another `rel` (e.g. `enclosure`) is skipped, even when listed first; an entry with only such links shows its title as plain text. |
 | T-6 | FR-2.7, FR-3.1 | A feed with zero entries renders `No headlines.`. Bytes that are not a feed make `render` return `Err`. |
 | T-7 | FR-3.1, FR-3.2, FR-3.3 | Calling the handler with state that points at `http://127.0.0.1:9/` (a closed port) returns `502` and an HTML body with `Could not load the feed.` (`#[tokio::test]`, body read with `axum::body::to_bytes`). |
+| T-8 | FR-6.2 | `render_json` on the RSS fixture returns the feed title and both headlines with their URLs, in fixture order. A feed with zero entries gives `"headlines":[]`. |
+| T-9 | FR-6.3, FR-6.4 | An entry with an unsafe or missing link has `"url":null`. A title with `"`, `\`, a newline and `<script>` is JSON-escaped and not HTML-escaped. `json_escape` has unit tests. |
+| T-10 | FR-6.5 | Calling the JSON handler with state that points at `http://127.0.0.1:9/` returns `502`, `Content-Type: application/json` and `{"error":"Could not load the feed."}`, with no error details. |
 
 ### 4.2 Manual acceptance (from intent.md "Done when")
 
@@ -129,6 +153,8 @@ The tests use inline RSS/Atom fixture strings and never touch a live feed.
 3. Clicking a headline opens the original article in the same tab.
 4. `FEED_URL=http://127.0.0.1:9/ cargo run`, then opening the page, shows the 502 error page,
    and the server keeps running and logs the error.
+5. `curl -i http://127.0.0.1:3000/api/headlines` returns `200`, `Content-Type: application/json`
+   and the same headlines as the page.
 
 ## 5. Commands
 
@@ -201,10 +227,10 @@ async fn index(State(app): State<AppState>) -> (StatusCode, Html<String>) {
 
 ## 9. Success criteria (V1 is done when)
 
-- [x] FR-1 … FR-5 are implemented in `src/main.rs`.
-- [x] T-1 … T-7 pass with `cargo test`, offline.
+- [x] FR-1 … FR-6 are implemented in `src/main.rs`.
+- [x] T-1 … T-10 pass with `cargo test`, offline.
 - [x] `cargo clippy -- -D warnings` and `cargo fmt --check` pass.
-- [x] Non-test code is 100 lines or fewer (NFR-3).
+- [x] Non-test code is 200 lines or fewer (NFR-3).
 - [x] The manual acceptance steps in §4.2 pass.
 
 ## 10. Out of scope (deferred to later versions)

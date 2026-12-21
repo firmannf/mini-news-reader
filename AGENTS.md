@@ -39,7 +39,7 @@ Before reporting a change as done, run test, clippy and the format check, and sa
 ## Testing
 - Use inline RSS and Atom fixture strings, never a live feed.
 - For the handler error test, point the state at `http://127.0.0.1:9/` (a closed port).
-- The required tests are T-1 … T-7 in requirements §4.1. Add or update a test for each behaviour you change.
+- The required tests are T-1 … T-10 in requirements §4.1. Add or update a test for each behaviour you change.
 
 ## Scope
 - Out of scope for good: database, background jobs or timers, accounts, JS frameworks,

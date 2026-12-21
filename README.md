@@ -26,7 +26,8 @@ FEED_URL=https://example.com/feed.xml cargo run
 
 ## How it works
 
-- `GET /` is the only route. Each request downloads the feed fresh (there is no cache).
+- There are two routes: `GET /` (the HTML page) and `GET /api/headlines` (the same
+  headlines as JSON). Each request downloads the feed fresh (there is no cache).
 - The feed is parsed with `feed-rs`, so both RSS 2.0 and Atom work.
 - The page lists every entry in feed order. An entry without a title shows `(untitled)`.
   A title is a link only if its URL starts with `http://` or `https://`; otherwise it is
@@ -35,6 +36,19 @@ FEED_URL=https://example.com/feed.xml cargo run
 - Requests use a 5-second timeout and the `User-Agent: mini-news-reader/0.1` header.
 - If the feed can't be fetched or parsed, the page returns `502` with
   `Could not load the feed.`, and the details are logged to the terminal.
+
+## JSON API
+
+```sh
+curl http://127.0.0.1:3000/api/headlines
+```
+
+```json
+{"title":"Hacker News","headlines":[{"title":"Some story","url":"https://example.com/"}]}
+```
+
+`url` is `null` when an entry has no safe `http://`/`https://` link. If the feed can't be
+fetched or parsed, the response is `502` with `{"error":"Could not load the feed."}`.
 
 ## Development
 

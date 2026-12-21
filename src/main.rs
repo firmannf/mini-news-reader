@@ -1,4 +1,5 @@
 use axum::{Router, body::Bytes, extract::State, http::StatusCode, response::Html, routing::get};
+use feed_rs::parser::ParseFeedError;
 use std::time::Duration;
 
 #[derive(Clone)]
@@ -21,6 +22,7 @@ async fn main() {
         .unwrap();
     let app = Router::new()
         .route("/", get(index))
+        .route("/api/headlines", get(headlines_json))
         .with_state(AppState { client, feed_url });
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3000")
@@ -40,27 +42,45 @@ async fn fetch(app: &AppState) -> Result<Bytes, reqwest::Error> {
         .await
 }
 
-async fn index(State(app): State<AppState>) -> (StatusCode, Html<String>) {
-    let bytes = match fetch(&app).await {
+// Fetches the feed and renders it with `render`. On failure, logs the details and returns
+// `None`, so the handler can answer with a 502 that has no details (FR-3, FR-6.5).
+type Render = fn(&[u8]) -> Result<String, ParseFeedError>;
+async fn load(app: &AppState, render: Render) -> Option<String> {
+    let bytes = match fetch(app).await {
         Ok(bytes) => bytes,
         Err(e) => {
             eprintln!("fetch {}: {e}", app.feed_url);
-            return error_page();
+            return None;
         }
     };
     match render(&bytes) {
-        Ok(html) => (StatusCode::OK, Html(html)),
+        Ok(text) => Some(text),
         Err(e) => {
             eprintln!("parse {}: {e}", app.feed_url);
-            error_page()
+            None
         }
     }
 }
 
-fn error_page() -> (StatusCode, Html<String>) {
-    let html = "<!DOCTYPE html><html><head><title>Error</title></head>\
-                <body><p>Could not load the feed.</p></body></html>";
-    (StatusCode::BAD_GATEWAY, Html(html.to_string()))
+const ERROR_PAGE: &str = "<!DOCTYPE html><html><head><title>Error</title></head>\
+                          <body><p>Could not load the feed.</p></body></html>";
+
+async fn index(State(app): State<AppState>) -> (StatusCode, Html<String>) {
+    match load(&app, render).await {
+        Some(html) => (StatusCode::OK, Html(html)),
+        None => (StatusCode::BAD_GATEWAY, Html(ERROR_PAGE.to_string())),
+    }
+}
+
+type Header = [(&'static str, &'static str); 1];
+const JSON: Header = [("content-type", "application/json")];
+const JSON_ERROR: &str = r#"{"error":"Could not load the feed."}"#;
+
+async fn headlines_json(State(app): State<AppState>) -> (StatusCode, Header, String) {
+    match load(&app, render_json).await {
+        Some(json) => (StatusCode::OK, JSON, json),
+        None => (StatusCode::BAD_GATEWAY, JSON, JSON_ERROR.to_string()),
+    }
 }
 
 // `&` goes first so the `&` in the other replacements is not escaped twice.
@@ -77,30 +97,75 @@ fn is_safe_url(url: &str) -> bool {
     url.starts_with("http://") || url.starts_with("https://")
 }
 
-// The trimmed, escaped title, or the escaped fallback if it is missing or blank (FR-2.3, FR-2.5).
-fn escaped_title_or(title: &Option<feed_rs::model::Text>, fallback: &str) -> String {
-    let text = title.as_ref().map(|t| t.content.trim()).unwrap_or_default();
-    escape(if text.is_empty() { fallback } else { text })
+// Quotes, backslashes and control characters (as `\u00XX`), as JSON strings need (FR-6.4).
+fn json_escape(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            c if c < ' ' => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
 }
 
-fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError> {
+// A feed reduced to what both outputs show: plain, unescaped text and only safe URLs.
+struct Page {
+    title: String,
+    headlines: Vec<(String, Option<String>)>, // (title, safe article URL)
+}
+
+// The trimmed title, or the fallback if it is missing or blank (FR-2.3, FR-2.5).
+fn title_or(title: &Option<feed_rs::model::Text>, fallback: &str) -> String {
+    let text = title.as_ref().map(|t| t.content.trim()).unwrap_or_default();
+    (if text.is_empty() { fallback } else { text }).to_string()
+}
+
+fn parse(bytes: &[u8]) -> Result<Page, ParseFeedError> {
     let feed = feed_rs::parser::parse(bytes)?;
-    let title = escaped_title_or(&feed.title, "Mini News Reader");
+    let mut headlines = Vec::new();
+    for entry in &feed.entries {
+        // The first article link: not a comments link, rel missing or "alternate" (FR-2.6).
+        let is_article = |l: &&feed_rs::model::Link| {
+            l.target.is_none() && l.rel.as_deref().is_none_or(|r| r == "alternate")
+        };
+        let link = entry.links.iter().find(is_article);
+        let url = link.map(|l| l.href.clone()).filter(|u| is_safe_url(u));
+        headlines.push((title_or(&entry.title, "(untitled)"), url));
+    }
+    let title = title_or(&feed.title, "Mini News Reader");
+    Ok(Page { title, headlines })
+}
+
+fn render_json(bytes: &[u8]) -> Result<String, ParseFeedError> {
+    let page = parse(bytes)?;
+    let mut items = Vec::new();
+    for (title, url) in &page.headlines {
+        let title = json_escape(title);
+        let url = match url {
+            Some(url) => format!("\"{}\"", json_escape(url)),
+            None => "null".to_string(),
+        };
+        items.push(format!(r#"{{"title":"{title}","url":{url}}}"#));
+    }
+    let (title, items) = (json_escape(&page.title), items.join(","));
+    Ok(format!(r#"{{"title":"{title}","headlines":[{items}]}}"#))
+}
+
+fn render(bytes: &[u8]) -> Result<String, ParseFeedError> {
+    let page = parse(bytes)?;
+    let title = escape(&page.title);
 
     let mut items = String::new();
-    for entry in &feed.entries {
-        let mut label = escaped_title_or(&entry.title, "(untitled)");
-        // The first article link: not a comments link, rel missing or "alternate" (FR-2.6).
-        let mut links = entry.links.iter();
-        if let Some(link) =
-            links.find(|l| l.target.is_none() && l.rel.as_deref().is_none_or(|r| r == "alternate"))
-            && is_safe_url(&link.href)
-        {
-            label = format!("<a href=\"{}\">{label}</a>", escape(&link.href));
-        }
+    for (title, url) in &page.headlines {
+        let label = match url {
+            Some(url) => format!("<a href=\"{}\">{}</a>", escape(url), escape(title)),
+            None => escape(title),
+        };
         items.push_str(&format!("<li>{label}</li>\n"));
     }
-    let body = if feed.entries.is_empty() {
+    let body = if page.headlines.is_empty() {
         "<p>No headlines.</p>".to_string()
     } else {
         format!("<ul>\n{items}</ul>")
@@ -480,5 +545,108 @@ mod tests {
         let html = render(feed.as_bytes()).unwrap();
         assert!(html.contains(r#"<a href="https://example.com/a">Loud</a>"#));
         assert!(html.contains(r#"<a href="HTTPS://example.com:x/b">Louder</a>"#));
+    }
+
+    #[test]
+    fn json_escape_escapes_quote_and_backslash() {
+        assert_eq!(json_escape(r#"say "hi" \o/"#), r#"say \"hi\" \\o/"#);
+    }
+
+    #[test]
+    fn json_escape_writes_control_characters_as_unicode_escapes() {
+        assert_eq!(json_escape("a\nb\tc\u{1}"), r"a\u000ab\u0009c\u0001");
+    }
+
+    #[test]
+    fn json_escape_leaves_html_and_non_ascii_alone() {
+        assert_eq!(json_escape("<b>&'é"), "<b>&'é");
+    }
+
+    // T-8 (FR-6.2): the whole document, so field names, order and URLs are all checked.
+    #[test]
+    fn rss_renders_as_json_in_feed_order() {
+        assert_eq!(
+            render_json(RSS.as_bytes()).unwrap(),
+            r#"{"title":"Example News","headlines":["#.to_string()
+                + r#"{"title":"First story","url":"http://example.com/1"},"#
+                + r#"{"title":"Second story","url":"https://example.com/2"}]}"#
+        );
+    }
+
+    // T-8 (FR-6.2): no entries is an empty list, not an error or a missing field.
+    #[test]
+    fn feed_with_no_entries_renders_empty_json_list() {
+        let empty = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel><title>Empty</title></channel></rss>"#;
+        assert_eq!(
+            render_json(empty.as_bytes()).unwrap(),
+            r#"{"title":"Empty","headlines":[]}"#
+        );
+    }
+
+    // T-9 (FR-6.3): no link, an unsafe link and a comments-only link all give `null`, and
+    // the fallback titles of FR-2.3 and FR-2.5 apply.
+    #[test]
+    fn json_url_is_null_without_a_safe_article_link() {
+        let feed = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <item><title>No link</title></item>
+  <item><title>Unsafe</title><link>javascript:alert(1)</link></item>
+  <item><title>Only comments</title><comments>http://example.com/c</comments></item>
+  <item><link>http://example.com/untitled</link></item>
+</channel></rss>"#;
+        assert_eq!(
+            render_json(feed.as_bytes()).unwrap(),
+            r#"{"title":"Mini News Reader","headlines":["#.to_string()
+                + r#"{"title":"No link","url":null},"#
+                + r#"{"title":"Unsafe","url":null},"#
+                + r#"{"title":"Only comments","url":null},"#
+                + r#"{"title":"(untitled)","url":"http://example.com/untitled"}]}"#
+        );
+    }
+
+    // T-9 (FR-6.4): feed text is JSON-escaped, and not HTML-escaped.
+    #[test]
+    fn json_escapes_feed_text_without_html_escaping() {
+        let feed = "<?xml version=\"1.0\"?>
+<rss version=\"2.0\"><channel>
+  <title>Tom &amp; Jerry's</title>
+  <item><title>Say &quot;hi&quot; \\ &lt;script&gt;\nnext line</title>
+        <link>http://example.com/?a=1&amp;b=2</link></item>
+</channel></rss>";
+        let json = render_json(feed.as_bytes()).unwrap();
+        assert!(json.contains(r#""title":"Tom & Jerry's""#), "{json}");
+        assert!(
+            json.contains(r#"Say \"hi\" \\ <script>\u000anext line"#),
+            "{json}"
+        );
+        // A `"` in a link never reaches `json_escape`: feed-rs percent-encodes it as `%22`.
+        // The `json_escape` unit tests cover quotes instead.
+        assert!(
+            json.contains(r#""url":"http://example.com/?a=1&b=2""#),
+            "{json}"
+        );
+        assert!(!json.contains("&amp;") && !json.contains("&quot;") && !json.contains("&lt;"));
+    }
+
+    // T-10 (FR-6.5): a feed that cannot be fetched gives a 502 JSON error without details.
+    #[tokio::test]
+    async fn headlines_json_returns_502_json_when_fetch_fails() {
+        let app = AppState {
+            client: reqwest::Client::builder()
+                .timeout(Duration::from_secs(5))
+                .build()
+                .unwrap(),
+            feed_url: "http://127.0.0.1:9/".to_string(), // closed port
+        };
+
+        let response = headlines_json(State(app)).await.into_response();
+
+        assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+        assert_eq!(response.headers()["content-type"], "application/json");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(&body[..], br#"{"error":"Could not load the feed."}"#);
     }
 }
