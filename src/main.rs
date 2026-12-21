@@ -43,7 +43,38 @@ fn is_safe_url(url: &str) -> bool {
 // ==== lane C: render ====
 
 fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError> {
-    todo!("STUB(lane C)")
+    let feed = feed_rs::parser::parse(bytes)?;
+    let title = match &feed.title {
+        Some(text) => text.content.as_str(),
+        None => "Mini News Reader",
+    };
+    let title = escape(title);
+
+    let mut items = String::new();
+    for entry in &feed.entries {
+        let text = match &entry.title {
+            Some(t) if !t.content.trim().is_empty() => t.content.trim(),
+            _ => "(untitled)",
+        };
+        let text = escape(text);
+        match entry.links.first() {
+            Some(link) if is_safe_url(&link.href) => {
+                let href = escape(&link.href);
+                items.push_str(&format!("<li><a href=\"{href}\">{text}</a></li>\n"));
+            }
+            _ => items.push_str(&format!("<li>{text}</li>\n")),
+        }
+    }
+    let body = if items.is_empty() {
+        "<p>No headlines.</p>".to_string()
+    } else {
+        format!("<ul>\n{items}</ul>")
+    };
+
+    Ok(format!(
+        "<!DOCTYPE html>\n<html>\n<head><meta charset=\"utf-8\"><title>{title}</title></head>\n\
+         <body>\n<h1>{title}</h1>\n{body}\n</body>\n</html>\n"
+    ))
 }
 
 // ==== end lane C ====
