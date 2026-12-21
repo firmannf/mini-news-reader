@@ -243,6 +243,9 @@ mod tests {
             .find(r#"<a href="https://example.com/2">Second story</a>"#)
             .expect("second entry is a link");
         assert!(first < second);
+        // FR-2.4: one <li> per entry, inside a <ul>.
+        assert!(html.contains("<ul>\n"));
+        assert_eq!(html.matches("<li>").count(), 2);
     }
 
     const ATOM: &str = r#"<?xml version="1.0" encoding="utf-8"?>
