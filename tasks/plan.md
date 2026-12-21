@@ -186,15 +186,15 @@ T-3/T-4 would otherwise have been written after the fact and never seen to fail.
 ## Review step
 
 Who: a fresh-context reviewer started with `delegate_task` by the parent thread, one per
-lane and one for `integrate`.
+lane and one for `integrate`. Lanes cannot start it themselves: they are already
+subagents, and nested review is not supported (`doubt-driven-development`).
 
 **Model (pinned, user decision 2026-12-21):** every review `delegate_task` sets
 `target: { provider: claudeAgent, model: claude-opus-5, options: { effort: "high" } }`.
 Do not let reviewers inherit the parent thread's model. The point is a second opinion
 from a different model, so lane agents and fix agents must **not** run Opus 5 (default:
 Opus 5.5, `claude-opus-5-5`). Any re-review after a Critical fix uses the same pinned
-reviewer model. Lanes cannot start it themselves: they are already
-subagents, and nested review is not supported (`doubt-driven-development`).
+reviewer model.
 
 The reviewer gets only the **artifact and the contract**, not the journey:
 - the diff `main..lane-X` (or `main..integrate`) and the resulting `src/main.rs`;
