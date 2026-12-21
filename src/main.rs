@@ -218,5 +218,17 @@ mod tests {
         assert!(html.contains("<h1>Mini News Reader</h1>"));
     }
 
+    #[test]
+    fn blank_feed_title_uses_default_title() {
+        let blank = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>   </title>
+  <item><title>Story</title><link>http://example.com/s</link></item>
+</channel></rss>"#;
+        let html = render(blank.as_bytes()).unwrap();
+        assert!(html.contains("<title>Mini News Reader</title>"));
+        assert!(html.contains("<h1>Mini News Reader</h1>"));
+    }
+
     // ==== end lane C tests ====
 }
