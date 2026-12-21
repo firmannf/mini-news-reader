@@ -79,27 +79,25 @@ fn is_safe_url(url: &str) -> bool {
     url.starts_with("http://") || url.starts_with("https://")
 }
 
+// The trimmed, escaped title, or the escaped fallback if it is missing or blank (FR-2.3, FR-2.5).
+fn title_or(title: &Option<feed_rs::model::Text>, fallback: &str) -> String {
+    let text = title.as_ref().map(|t| t.content.trim()).unwrap_or_default();
+    escape(if text.is_empty() { fallback } else { text })
+}
+
 fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError> {
     let feed = feed_rs::parser::parse(bytes)?;
-    let title = escape(match &feed.title {
-        Some(t) if !t.content.trim().is_empty() => t.content.trim(),
-        _ => "Mini News Reader",
-    });
+    let title = title_or(&feed.title, "Mini News Reader");
 
     let mut items = String::new();
     for entry in &feed.entries {
-        let text = match &entry.title {
-            Some(t) if !t.content.trim().is_empty() => t.content.trim(),
-            _ => "(untitled)",
-        };
-        let text = escape(text);
-        match entry.links.first() {
-            Some(link) if is_safe_url(&link.href) => {
-                let href = escape(&link.href);
-                items.push_str(&format!("<li><a href=\"{href}\">{text}</a></li>\n"));
-            }
-            _ => items.push_str(&format!("<li>{text}</li>\n")),
+        let mut item = title_or(&entry.title, "(untitled)");
+        if let Some(link) = entry.links.first()
+            && is_safe_url(&link.href)
+        {
+            item = format!("<a href=\"{}\">{item}</a>", escape(&link.href));
         }
+        items.push_str(&format!("<li>{item}</li>\n"));
     }
     let body = if feed.entries.is_empty() {
         "<p>No headlines.</p>".to_string()
