@@ -90,6 +90,11 @@ mod tests {
     }
 
     #[test]
+    fn escape_keeps_non_ascii_text() {
+        assert_eq!(escape("héllo <b>"), "héllo &lt;b&gt;");
+    }
+
+    #[test]
     fn is_safe_url_accepts_http_and_https() {
         assert!(is_safe_url("http://a"));
         assert!(is_safe_url("https://a"));
@@ -123,6 +128,22 @@ mod tests {
         assert!(!is_safe_url("http"));
         assert!(!is_safe_url("http:/"));
         assert!(!is_safe_url("é"));
+        // The 7th (http://) and 8th (https://) byte falls in the middle of "é".
+        assert!(!is_safe_url("abcdefé"));
+        assert!(!is_safe_url("abcdefgé"));
+    }
+
+    #[test]
+    fn is_safe_url_accepts_uppercase_http_and_tab_or_newline_padding() {
+        assert!(is_safe_url("HTTP://example.com"));
+        assert!(is_safe_url("\thttp://a\n"));
+    }
+
+    #[test]
+    fn is_safe_url_rejects_protocol_relative_and_broken_schemes() {
+        assert!(!is_safe_url("//evil.com"));
+        assert!(!is_safe_url("https:/\\evil"));
+        assert!(!is_safe_url("java\nscript:alert(1)"));
     }
 
     #[test]
