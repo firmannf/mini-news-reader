@@ -12,18 +12,61 @@ struct AppState {
 // ==== lane A: server ====
 
 #[tokio::main]
-async fn main() {} // STUB(lane A)
+async fn main() {
+    // An unset or empty FEED_URL means the default feed (FR-1.3).
+    let feed_url = match std::env::var("FEED_URL") {
+        Ok(url) if !url.is_empty() => url,
+        _ => "https://news.ycombinator.com/rss".to_string(),
+    };
+
+    // One client for the whole app, shared through State (FR-5.1, FR-5.2).
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .user_agent("mini-news-reader/0.1")
+        .build()
+        .unwrap();
+    let app = Router::new()
+        .route("/", get(index))
+        .with_state(AppState { client, feed_url });
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000")
+        .await
+        .unwrap();
+    println!("Listening on http://{}", listener.local_addr().unwrap());
+    axum::serve(listener, app).await.unwrap();
+}
 
 async fn fetch(app: &AppState) -> Result<Bytes, reqwest::Error> {
-    todo!("STUB(lane A)")
+    app.client
+        .get(&app.feed_url)
+        .send()
+        .await?
+        .error_for_status()?
+        .bytes()
+        .await
 }
 
 async fn index(State(app): State<AppState>) -> (StatusCode, Html<String>) {
-    todo!("STUB(lane A)")
+    let bytes = match fetch(&app).await {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            eprintln!("fetch {}: {e}", app.feed_url);
+            return error_page();
+        }
+    };
+    match render(&bytes) {
+        Ok(html) => (StatusCode::OK, Html(html)),
+        Err(e) => {
+            eprintln!("parse {}: {e}", app.feed_url);
+            error_page()
+        }
+    }
 }
 
 fn error_page() -> (StatusCode, Html<String>) {
-    todo!("STUB(lane A)")
+    let html = "<!DOCTYPE html><html><head><title>Error</title></head>\
+                <body><p>Could not load the feed.</p></body></html>";
+    (StatusCode::BAD_GATEWAY, Html(html.to_string()))
 }
 
 // ==== end lane A ====
