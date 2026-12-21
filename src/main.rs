@@ -102,7 +102,11 @@ mod tests {
     #[tokio::test]
     async fn index_returns_502_when_fetch_fails() {
         let app = AppState {
-            client: reqwest::Client::new(),
+            // Same 5 s timeout as `main`, so the test cannot hang if something listens on port 9.
+            client: reqwest::Client::builder()
+                .timeout(Duration::from_secs(5))
+                .build()
+                .unwrap(),
             feed_url: "http://127.0.0.1:9/".to_string(), // closed port
         };
 
@@ -114,6 +118,9 @@ mod tests {
             .unwrap();
         let body = String::from_utf8(body.to_vec()).unwrap();
         assert!(body.contains("Could not load the feed."));
+        // FR-3.2: no details (neither the feed URL nor the connection error) in the page.
+        assert!(!body.contains("127.0.0.1"));
+        assert!(!body.to_lowercase().contains("refused"));
     }
 
     // ==== end lane A tests ====
