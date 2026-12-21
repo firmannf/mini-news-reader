@@ -105,6 +105,7 @@ mod tests {
     #[test]
     fn rss_renders_title_and_entries_in_order() {
         let html = render(RSS.as_bytes()).unwrap();
+        assert!(html.contains("<title>Example News</title>"));
         assert!(html.contains("<h1>Example News</h1>"));
         let first = html
             .find(r#"<a href="http://example.com/1">First story</a>"#)
@@ -137,6 +138,7 @@ mod tests {
     #[test]
     fn atom_renders_title_and_entries_as_links() {
         let html = render(ATOM.as_bytes()).unwrap();
+        assert!(html.contains("<title>Atom News</title>"));
         assert!(html.contains("<h1>Atom News</h1>"));
         assert!(html.contains(r#"<a href="http://example.com/a1">Atom one</a>"#));
         assert!(html.contains(r#"<a href="https://example.com/a2">Atom two</a>"#));
@@ -158,6 +160,9 @@ mod tests {
         assert!(html.contains(r#"<a href="http://example.com/blank-title">(untitled)</a>"#));
     }
 
+    // FR-2.5 end to end. Note: feed-rs 3.1.0 already trims title text (also CDATA and
+    // entity-encoded spaces), so this does not prove that `render`'s own `.trim()` works;
+    // it would only fail if the page stopped showing trimmed titles.
     #[test]
     fn entry_titles_are_trimmed() {
         let html = render(ODD_ENTRIES.as_bytes()).unwrap();
@@ -199,6 +204,9 @@ mod tests {
         assert!(html.contains("No headlines."));
         assert!(!html.contains("<ul>"));
         assert!(html.contains("<h1>Empty</h1>"));
+        // FR-2.3, FR-2.7: still a complete document.
+        assert!(html.starts_with("<!DOCTYPE html>"));
+        assert!(html.trim_end().ends_with("</html>"));
     }
 
     #[test]
