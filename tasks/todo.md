@@ -7,7 +7,7 @@ Plan: [plan.md](plan.md) · Spec: [docs/requirements.md](../docs/requirements.md
 ```sh
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo test && cargo clippy -- -D warnings && cargo fmt --check
-# Non-test, non-blank line count (NFR-3: target ~40, max 90)
+# Non-test, non-blank line count (NFR-3: target ~40, max 100)
 sed '/#\[cfg(test)\]/q' src/main.rs | sed '$d' | grep -cv '^\s*$'
 ```
 
@@ -187,11 +187,10 @@ escape anything twice.
 - [x] `git diff main..lane-X` shows changes only inside that lane's regions
 - [x] Each lane: fresh review → findings fixed → PR open → user has reviewed it
       (PRs #2, #3, #1 reviewed, fixed, approved and merged in the order A → C → B)
-- [ ] **Open question for the user (NFR-3):** the three lanes together were 109 non-test lines
-      against the NFR-3 cap of 90 (lane A is the main cause). After simplifying in PR #5 it is
-      **99**. The user said an overshoot (up to 200) is acceptable when 90 cannot be reached
-      readably and will decide when reviewing PR #5: accept the overshoot, or amend NFR-3 in
-      `docs/requirements.md` (needs the user's approval; not edited).
+- [x] **NFR-3 resolved:** the three lanes together were 109 non-test lines against the old cap
+      of 90 (lane A is the main cause). After simplifying in PR #5 it is **99**. At the user's
+      request, [PR #7](https://github.com/firmannf/mini-news-reader/pull/7) raises the NFR-3
+      cap in `docs/requirements.md` from 90 to 100 (pending the user's merge), so 99 is within it.
 
 ---
 
@@ -203,7 +202,7 @@ the stub helpers still in place they must **fail** (raw `<script>`, a `javascrip
 `href`). Commit that as `test: … (red)`. Merge PR `lane-b`, rebase `integrate` onto
 `main`, and confirm T-3/T-4 **pass**. Then remove the contract scaffolding (the
 `#![allow(...)]` line, unused imports, region markers, `STUB` tags), measure the line
-count and simplify if over 90, and run the manual acceptance steps in requirements §4.2.
+count and simplify if over the NFR-3 cap, and run the manual acceptance steps in requirements §4.2.
 Then run the same pipeline as the lanes: fresh-context review → fix findings → open
 `integrate` as the fourth PR (red/green output and findings in its body) → user review.
 
@@ -218,8 +217,8 @@ Then run the same pipeline as the lanes: fresh-context review → fix findings �
       `HTTPS://example.com/a` → a link.
 - [x] `grep -n 'STUB\|allow(dead_code\|==== lane' src/main.rs` is empty;
       `unwrap()`/`expect()` only in `main` or tests (FR-3.3).
-- [ ] Non-test code ≤ 90 lines (NFR-3). **Not met:** 99 (was 109). Overshoot accepted in
-      principle by the user; final decision at PR #5 review.
+- [x] Non-test code within the NFR-3 cap: **99** lines (was 109). That is over the old cap of 90
+      and within the new cap of 100 from PR #7 (pending merge).
 - [x] §4.2 manual steps 1–4 pass, including `FEED_URL=http://127.0.0.1:9/ cargo run`
       → 502 page, error logged, server still running. (Click-through checked with `curl`,
       not in a browser.)
@@ -229,7 +228,7 @@ Then run the same pipeline as the lanes: fresh-context review → fix findings �
 - [x] Fresh-context review (Opus 5, effort high) of `integrate` done and findings resolved
       (no Critical; two Required fixed in PR #5)
 - [ ] PR [#5](https://github.com/firmannf/mini-news-reader/pull/5) approved by the user
-- [ ] Requirements §9 checklist fully ticked (all but the NFR-3 line count)
+- [ ] Requirements §9 checklist fully ticked (needs PR #5 and PR #7 merged)
 
 **Dependencies:** Tasks 2, 3, 4
 
@@ -241,7 +240,7 @@ Then run the same pipeline as the lanes: fresh-context review → fix findings �
 
 ## Checkpoint C: V1 complete
 - [x] FR-1 … FR-5 implemented; T-1 … T-7 pass offline
-- [ ] clippy and fmt clean (done); no contract scaffolding left (done); ≤ 90 non-test lines
-      (99, NFR-3 decision pending)
+- [x] clippy and fmt clean; no contract scaffolding left; non-test lines within the NFR-3 cap
+      (99 ≤ 100, once PR #7 is merged)
 - [x] §4.2 manual acceptance passes
 - [ ] Human review and approval before the final commit
