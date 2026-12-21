@@ -119,7 +119,8 @@ HTML page at `http://127.0.0.1:3000`. Every headline links to the original artic
 - **NFR-5 Polite client.** Outgoing requests identify the app with its User-Agent (FR-5.1).
 - **NFR-6 Quality gates.** `cargo test`, `cargo clippy -- -D warnings` and `cargo fmt --check`
   all pass.
-- **NFR-7 Testable shape.** Fetching stays in the handlers. Rendering is a pure function over
+- **NFR-7 Testable shape.** Fetching stays in request handling: both handlers call one shared
+  async `load` helper that fetches, renders and logs failures. Rendering is a pure function over
   the response bytes:
   `fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError>`, and
   `fn render_json(bytes: &[u8])` with the same return type. Both use a shared pure `parse`
@@ -181,7 +182,8 @@ mini-news-reader/
 
 ## 7. Code style
 
-Plain functions, explicit `match` on fallible calls in the handler, a pure `render`. For example:
+Plain functions, explicit `match` on fallible calls in request handling, a pure `render`.
+For example:
 
 ```rust
 fn escape(s: &str) -> String {
@@ -192,20 +194,27 @@ fn escape(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-async fn index(State(app): State<AppState>) -> (StatusCode, Html<String>) {
-    let bytes = match fetch(&app).await {
+async fn load(app: &AppState, render: Render) -> Option<String> {
+    let bytes = match fetch(app).await {
         Ok(bytes) => bytes,
         Err(e) => {
             eprintln!("fetch {}: {e}", app.feed_url);
-            return error_page();
+            return None;
         }
     };
     match render(&bytes) {
-        Ok(html) => (StatusCode::OK, Html(html)),
+        Ok(text) => Some(text),
         Err(e) => {
             eprintln!("parse {}: {e}", app.feed_url);
-            error_page()
+            None
         }
+    }
+}
+
+async fn index(State(app): State<AppState>) -> (StatusCode, Html<String>) {
+    match load(&app, render).await {
+        Some(html) => (StatusCode::OK, Html(html)),
+        None => (StatusCode::BAD_GATEWAY, Html(ERROR_PAGE.to_string())),
     }
 }
 ```

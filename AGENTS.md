@@ -24,13 +24,14 @@ Before reporting a change as done, run test, clippy and the format check, and sa
 - Put all code in `src/main.rs`, with tests in a `#[cfg(test)] mod tests` at the bottom (NFR-2).
 
 ## Code conventions
-- Keep fetching in the handler and make rendering a pure function over bytes,
-  e.g. `fn render(bytes: &[u8]) -> Result<String, Error>` (NFR-7).
+- Keep fetching in request handling (the handlers call a shared `load` helper) and make
+  rendering a pure function over bytes, e.g. `fn render(bytes: &[u8]) -> Result<String, Error>`
+  and `render_json` (NFR-7).
 - Build one `reqwest::Client` in `main` (5 s timeout, `User-Agent: mini-news-reader/0.1`) and
   pass it with the feed URL through Axum `State` (FR-5, NFR-4, NFR-5).
 - In request handling, use `?` or `match` on network and parse results, not `unwrap()`/`expect()`.
-  Fetch errors, non-2xx responses (`error_for_status()`) and parse errors all return a `502`
-  HTML error page (FR-3).
+  Fetch errors, non-2xx responses (`error_for_status()`) and parse errors all return a `502`:
+  an HTML error page from `GET /` (FR-3), a JSON error from `GET /api/headlines` (FR-6.5).
 - Pass every feed-derived string through the hand-written `escape` helper before it goes into
   HTML (FR-4.1). Put a URL in `href` only if it starts with `http://` or `https://`; otherwise
   render the title as plain text (FR-2.6, FR-4.2).

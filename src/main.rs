@@ -42,9 +42,10 @@ async fn fetch(app: &AppState) -> Result<Bytes, reqwest::Error> {
         .await
 }
 
+type Render = fn(&[u8]) -> Result<String, ParseFeedError>;
+
 // Fetches the feed and renders it with `render`. On failure, logs the details and returns
 // `None`, so the handler can answer with a 502 that has no details (FR-3, FR-6.5).
-type Render = fn(&[u8]) -> Result<String, ParseFeedError>;
 async fn load(app: &AppState, render: Render) -> Option<String> {
     let bytes = match fetch(app).await {
         Ok(bytes) => bytes,
@@ -113,7 +114,12 @@ fn json_escape(s: &str) -> String {
 // A feed reduced to what both outputs show: plain, unescaped text and only safe URLs.
 struct Page {
     title: String,
-    headlines: Vec<(String, Option<String>)>, // (title, safe article URL)
+    headlines: Vec<Headline>,
+}
+
+struct Headline {
+    title: String,
+    url: Option<String>, // the article link, only if it is safe (FR-2.6, FR-4.2)
 }
 
 // The trimmed title, or the fallback if it is missing or blank (FR-2.3, FR-2.5).
@@ -132,7 +138,8 @@ fn parse(bytes: &[u8]) -> Result<Page, ParseFeedError> {
         };
         let link = entry.links.iter().find(is_article);
         let url = link.map(|l| l.href.clone()).filter(|u| is_safe_url(u));
-        headlines.push((title_or(&entry.title, "(untitled)"), url));
+        let title = title_or(&entry.title, "(untitled)");
+        headlines.push(Headline { title, url });
     }
     let title = title_or(&feed.title, "Mini News Reader");
     Ok(Page { title, headlines })
@@ -141,9 +148,9 @@ fn parse(bytes: &[u8]) -> Result<Page, ParseFeedError> {
 fn render_json(bytes: &[u8]) -> Result<String, ParseFeedError> {
     let page = parse(bytes)?;
     let mut items = Vec::new();
-    for (title, url) in &page.headlines {
-        let title = json_escape(title);
-        let url = match url {
+    for headline in &page.headlines {
+        let title = json_escape(&headline.title);
+        let url = match &headline.url {
             Some(url) => format!("\"{}\"", json_escape(url)),
             None => "null".to_string(),
         };
@@ -158,10 +165,11 @@ fn render(bytes: &[u8]) -> Result<String, ParseFeedError> {
     let title = escape(&page.title);
 
     let mut items = String::new();
-    for (title, url) in &page.headlines {
-        let label = match url {
-            Some(url) => format!("<a href=\"{}\">{}</a>", escape(url), escape(title)),
-            None => escape(title),
+    for headline in &page.headlines {
+        let text = escape(&headline.title);
+        let label = match &headline.url {
+            Some(url) => format!("<a href=\"{}\">{text}</a>", escape(url)),
+            None => text,
         };
         items.push_str(&format!("<li>{label}</li>\n"));
     }

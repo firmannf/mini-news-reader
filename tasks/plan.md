@@ -142,9 +142,10 @@ Detailed tasks with acceptance criteria are in [todo.md](todo.md).
 ### Phase 3: After V1
 - [ ] Task 6: JSON endpoint `GET /api/headlines` (FR-6; T-8, T-9, T-10), branch
       `feat/json-headlines`, [PR #11](https://github.com/firmannf/mini-news-reader/pull/11) open.
-      Gates pass (38 tests, 158 non-test lines ≤ 200). Still open: fresh-context review,
-      §4.2 step 5 curl check, user approval and merge. Tests were written after the code, so
-      red-first is not met; a mutation check stands in (details in [todo.md](todo.md)).
+      Gates pass (38 tests, 164 non-test lines ≤ 200); §4.2 step 5 passed live; a same-session
+      five-axis review's findings are all fixed. Still open: a fresh-context review and the
+      user's approval and merge. Tests were written after the code, so red-first is not met;
+      a mutation check stands in (details in [todo.md](todo.md)).
 
 ## Test-driven development
 

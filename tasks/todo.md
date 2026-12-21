@@ -317,17 +317,29 @@ Code: a pure `parse` step picks titles and safe links once, shared by `render` a
       `content-type: application/json`, body exactly `{"error":"Could not load the feed."}`.
 - [x] `GET /` output unchanged: the 30 existing tests pass without edits.
 - [x] No `unwrap()`/`expect()` outside `main` and tests (FR-3.3); no new crates (NFR-1).
-- [x] Non-test code within the NFR-3 cap: **158** lines (cap 200; was 100 before FR-6).
+- [x] Non-test code within the NFR-3 cap: **164** lines (cap 200; was 100 before FR-6).
 
 **Verification:**
 - [x] `cargo test`: 38 passed (30 existing + 8 new); clippy and fmt clean
 - [x] Mutation check: making `json_escape` not escape `"`/`\` fails 2 tests; restored → green
 - [ ] Red first. **Not met:** the code was written before T-8 … T-10, so they were never seen
       failing for real; the mutation check above is the substitute.
-- [ ] Fresh-context review (Opus 5, effort high): not done yet
-- [ ] §4.2 step 5: `cargo run` on this branch, then `curl -i http://127.0.0.1:3000/api/headlines`
-      → `200`, `application/json`, same headlines as `/`. Not run yet: port 3000 was held by
-      an older server.
+- [ ] Fresh-context review (Opus 5, effort high). **Partly met:** a five-axis review
+      (`/code-review-and-quality`) ran in the authoring session, not in a fresh context. It
+      found no Critical issues; all its findings are fixed on the branch:
+      - Required: the curl check had not run, and 2 of 8 mutations survived (route path typo,
+        JSON success status). Unit tests cannot reach the router or the success path without a
+        live feed; the §4.2 step 5 run below covers both.
+      - Required: docs out of step with the code. AGENTS.md said every error is a 502 *HTML*
+        page; NFR-7 and AGENTS.md said fetching stays "in the handler"; requirements §7 showed
+        the removed `error_page()`. All three now describe `load` and the JSON error.
+      - Optional: `Vec<(String, Option<String>)>` replaced by a named `Headline { title, url }`.
+      - Nit: the `load` comment moved from above `type Render` to above `fn load`.
+- [x] §4.2 step 5 (2026-12-21, branch `feat/json-headlines`): `GET /api/headlines` → `200`,
+      `content-type: application/json`, valid JSON with 30 headlines, the same 30 as `GET /`.
+      With `FEED_URL=http://127.0.0.1:9/`: `502`, `content-type: application/json`,
+      `{"error":"Could not load the feed."}`, the fetch error only in stderr, and a second
+      request also `502` (server kept running). `GET /other` → `404`. Servers stopped afterwards.
 - [x] PR opened: [#11](https://github.com/firmannf/mini-news-reader/pull/11)
 - [ ] PR approved by the user and merged
 
