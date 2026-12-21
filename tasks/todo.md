@@ -100,7 +100,7 @@ a short HTML page saying `Could not load the feed.` and no details.
 **Verification:**
 - [ ] Red commit: new tests fail for the expected reason (output recorded)
 - [ ] Green commit: gates pass on branch `lane-a`
-- [ ] Fresh-context review done; Critical/Required findings fixed (test-first) or declined with reason
+- [ ] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
 - [ ] PR opened with findings and resolutions listed; approved by the user
 - [ ] Manual: `cargo run` prints the address; `curl -i http://127.0.0.1:3000/other` → 404
       (do not judge the `/` output: render is still a stub)
@@ -130,7 +130,7 @@ compared case-insensitively.
 **Verification:**
 - [ ] Red commit: new tests fail for the expected reason (output recorded)
 - [ ] Green commit: gates pass on branch `lane-b`
-- [ ] Fresh-context review done; Critical/Required findings fixed (test-first) or declined with reason
+- [ ] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
 - [ ] PR opened with findings and resolutions listed; approved by the user
 
 **Dependencies:** Task 1
@@ -162,7 +162,7 @@ escape anything twice.
 **Verification:**
 - [ ] Red commit: new tests fail for the expected reason (output recorded)
 - [ ] Green commit: gates pass on branch `lane-c` (with lane B's stubs in place)
-- [ ] Fresh-context review done; Critical/Required findings fixed (test-first) or declined with reason
+- [ ] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
 - [ ] PR opened with findings and resolutions listed; approved by the user
 
 **Dependencies:** Task 1
@@ -205,7 +205,7 @@ Then run the same pipeline as the lanes: fresh-context review → fix findings �
 
 **Verification:**
 - [ ] T-1 … T-7 and lane B's unit tests pass; clippy and fmt pass
-- [ ] Fresh-context review of `integrate` done and findings resolved; user approved the PR
+- [ ] Fresh-context review (Opus 5, effort high) of `integrate` done and findings resolved; user approved the PR
 - [ ] Requirements §9 checklist fully ticked
 
 **Dependencies:** Tasks 2, 3, 4
