@@ -134,8 +134,10 @@ Detailed tasks with acceptance criteria are in [todo.md](todo.md).
       99 non-test lines ≤ 100, §4.2 passed including a browser click-through; results in
       [todo.md](todo.md#checkpoint-c-results-2026-12-21-merged-main-at-763a5be); human review is
       the Checkpoint C PR, branch `docs/checkpoint-c`)
-- [ ] Open, not decided: FR-2.6 "first link" vs feed-rs listing RSS `<comments>` and Atom
-      enclosures in `entry.links` (lane C, PR #3 finding #2)
+- [x] FR-2.6 "first link" vs feed-rs listing RSS `<comments>` and Atom enclosures in
+      `entry.links` (lane C, PR #3 finding #2): decided 2026-12-21 to amend FR-2.6 to "first
+      article link" (branch `fix/fr-2-6-article-link`). Non-test code is 100 lines, within the
+      NFR-3 cap, after removing two comments in `main`.
 
 ## Test-driven development
 

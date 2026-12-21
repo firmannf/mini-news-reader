@@ -170,9 +170,12 @@ escape anything twice.
 - [x] Fresh-context review (Opus 5, effort high) done; Critical/Required findings fixed (test-first) or declined with reason
 - [x] PR opened with findings and resolutions listed: [#3](https://github.com/firmannf/mini-news-reader/pull/3)
 - [x] PR approved by the user and merged (#3)
-- [ ] **Open question for the user:** FR-2.6 says "first link", but feed-rs also lists RSS
+- [x] **Open question for the user:** FR-2.6 says "first link", but feed-rs also lists RSS
       `<comments>` and Atom enclosures in `entry.links`. Keep FR-2.6 as written, or amend it
-      (PR #3, finding #2)?
+      (PR #3, finding #2)? **Decided 2026-12-21: amend.** FR-2.6 now takes the first article
+      link (not a comments link, `rel` missing or `alternate`); tests in branch
+      `fix/fr-2-6-article-link`. The fix alone made non-test code 102 lines; at the user's choice
+      two comments in `main` were removed, so it is 100, within the NFR-3 cap.
 
 **Dependencies:** Task 1
 
@@ -288,4 +291,5 @@ T-id → test:
 Also: `GET /other` → `404` in both runs. All servers were stopped afterwards.
 
 Still open (not decided here): the lane C question on FR-2.6 "first link" vs feed-rs listing
-RSS `<comments>` and Atom enclosures in `entry.links` (Task 4).
+RSS `<comments>` and Atom enclosures in `entry.links` (Task 4). Decided afterwards: amend
+FR-2.6 (see Task 4).

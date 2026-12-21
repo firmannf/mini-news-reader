@@ -9,13 +9,11 @@ struct AppState {
 
 #[tokio::main]
 async fn main() {
-    // An unset or empty FEED_URL means the default feed (FR-1.3).
     let feed_url = match std::env::var("FEED_URL") {
         Ok(url) if !url.is_empty() => url,
         _ => "https://news.ycombinator.com/rss".to_string(),
     };
 
-    // One client for the whole app, shared through State (FR-5.1, FR-5.2).
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(5))
         .user_agent("mini-news-reader/0.1")
@@ -92,7 +90,10 @@ fn render(bytes: &[u8]) -> Result<String, feed_rs::parser::ParseFeedError> {
     let mut items = String::new();
     for entry in &feed.entries {
         let mut label = escaped_title_or(&entry.title, "(untitled)");
-        if let Some(link) = entry.links.first()
+        // The first article link: not a comments link, rel missing or "alternate" (FR-2.6).
+        let mut links = entry.links.iter();
+        if let Some(link) =
+            links.find(|l| l.target.is_none() && l.rel.as_deref().is_none_or(|r| r == "alternate"))
             && is_safe_url(&link.href)
         {
             label = format!("<a href=\"{}\">{label}</a>", escape(&link.href));
@@ -301,8 +302,9 @@ mod tests {
         assert!(html.contains(r#"<a href="http://example.com/padded">Padded title</a>"#));
     }
 
+    // FR-2.6: of several article links (no rel, or rel="alternate"), the first one wins.
     #[test]
-    fn entry_links_to_its_first_link() {
+    fn entry_links_to_its_first_article_link() {
         let two_links = r#"<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>Two links</title>
@@ -319,6 +321,52 @@ mod tests {
         let html = render(two_links.as_bytes()).unwrap();
         assert!(html.contains(r#"<a href="http://example.com/first">Many links</a>"#));
         assert!(!html.contains("example.com/second"));
+    }
+
+    // T-5 (FR-2.6): an RSS <comments> link listed before <link> is skipped, and an item whose
+    // only link is <comments> is plain text. feed-rs puts both into `entry.links`, in order.
+    #[test]
+    fn rss_comments_link_is_not_the_article_link() {
+        let feed = r#"<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Comments</title>
+  <item><title>Story</title><comments>http://example.com/c1</comments>
+        <link>http://example.com/story</link></item>
+  <item><title>Only comments</title><comments>http://example.com/c2</comments></item>
+</channel></rss>"#;
+        let html = render(feed.as_bytes()).unwrap();
+        assert!(html.contains(r#"<a href="http://example.com/story">Story</a>"#));
+        assert!(html.contains("<li>Only comments</li>"));
+        assert!(!html.contains("example.com/c"), "comments link in output");
+    }
+
+    // T-5 (FR-2.6): an Atom link whose rel is not "alternate" (an enclosure, replies) is
+    // skipped, even when it comes first.
+    #[test]
+    fn atom_non_alternate_link_is_not_the_article_link() {
+        let feed = r#"<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Podcast</title>
+  <id>urn:uuid:feed</id>
+  <updated>2026-12-21T00:00:00Z</updated>
+  <entry>
+    <title>Episode</title>
+    <id>urn:uuid:1</id>
+    <updated>2026-12-21T00:00:00Z</updated>
+    <link rel="enclosure" type="audio/mpeg" href="http://example.com/ep.mp3"/>
+    <link rel="alternate" href="http://example.com/ep"/>
+  </entry>
+  <entry>
+    <title>Only replies</title>
+    <id>urn:uuid:2</id>
+    <updated>2026-12-21T00:00:00Z</updated>
+    <link rel="replies" href="http://example.com/replies"/>
+  </entry>
+</feed>"#;
+        let html = render(feed.as_bytes()).unwrap();
+        assert!(html.contains(r#"<a href="http://example.com/ep">Episode</a>"#));
+        assert!(html.contains("<li>Only replies</li>"));
+        assert!(!html.contains("ep.mp3") && !html.contains("/replies"));
     }
 
     #[test]
