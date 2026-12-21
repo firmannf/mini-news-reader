@@ -108,11 +108,11 @@ Task 0  base commit (docs/config)
 Detailed tasks with acceptance criteria are in [todo.md](todo.md).
 
 ### Phase 0: Contract (sequential)
-- [ ] Task 0: Base commit of docs and config (needs your OK to commit)
-- [ ] Task 1: Contract skeleton in `src/main.rs` + dependencies
+- [x] Task 0: Base commit of docs and config (needs your OK to commit)
+- [x] Task 1: Contract skeleton in `src/main.rs` + dependencies
 
 ### Checkpoint A: contract frozen
-- [ ] Skeleton builds; clippy and fmt pass; human approves the signatures
+- [x] Skeleton builds; clippy and fmt pass; human approves the signatures
 
 ### Phase 1: Parallel lanes (one worktree and one agent each)
 - [ ] Task 2: Lane A: server, client, `FEED_URL`, handler, 502 page (FR-1, FR-3, FR-5; T-7)

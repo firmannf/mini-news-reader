@@ -30,10 +30,10 @@ the current `src/main.rs` to `main`, and push `main` to `origin` so lane PRs hav
 `.claude/`, `.agents/` and `skills-lock.json` stay untracked.
 
 **Acceptance criteria:**
-- [ ] `git log` shows one commit; `target/`, `.env`, `CLAUDE.local.md` are not tracked.
+- [x] `git log` shows one commit; `target/`, `.env`, `CLAUDE.local.md` are not tracked.
 
 **Verification:**
-- [ ] `git status` is clean apart from files you chose to leave untracked
+- [x] `git status` is clean apart from files you chose to leave untracked
 
 **Dependencies:** None (approved 2026-12-21)
 
@@ -52,14 +52,14 @@ signatures with `STUB` bodies, and the six region markers (three in code, three 
 `mod tests`). Commit to `main` and push.
 
 **Acceptance criteria:**
-- [ ] `Cargo.toml` has exactly `axum` 0.8, `tokio` (`macros`, `rt-multi-thread`),
+- [x] `Cargo.toml` has exactly `axum` 0.8, `tokio` (`macros`, `rt-multi-thread`),
       `reqwest`, `feed-rs`; no dev-dependencies (NFR-1).
-- [ ] Signatures match the plan; `escape` stub is identity, `is_safe_url` stub returns
+- [x] Signatures match the plan; `escape` stub is identity, `is_safe_url` stub returns
       `true`; every stub line is tagged `STUB`.
-- [ ] Each region is separated from its neighbours by at least one unchanged marker line.
+- [x] Each region is separated from its neighbours by at least one unchanged marker line.
 
 **Verification:**
-- [ ] `cargo build`, `cargo test`, `cargo clippy -- -D warnings`, `cargo fmt --check` pass
+- [x] `cargo build`, `cargo test`, `cargo clippy -- -D warnings`, `cargo fmt --check` pass
 - [ ] Human approves the signatures (Checkpoint A)
 
 **Dependencies:** Task 0
@@ -71,7 +71,7 @@ signatures with `STUB` bodies, and the six region markers (three in code, three 
 ---
 
 ## Checkpoint A: contract frozen
-- [ ] Skeleton committed on `main`; gates pass
+- [x] Skeleton committed on `main`; gates pass
 - [ ] Human approves the signatures before the lanes start
 
 ---
