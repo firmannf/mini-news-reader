@@ -100,6 +100,8 @@ a short HTML page saying `Could not load the feed.` and no details.
 **Verification:**
 - [ ] Red commit: new tests fail for the expected reason (output recorded)
 - [ ] Green commit: gates pass on branch `lane-a`
+- [ ] Fresh-context review done; Critical/Required findings fixed (test-first) or declined with reason
+- [ ] PR opened with findings and resolutions listed; approved by the user
 - [ ] Manual: `cargo run` prints the address; `curl -i http://127.0.0.1:3000/other` → 404
       (do not judge the `/` output: render is still a stub)
 
@@ -128,6 +130,8 @@ compared case-insensitively.
 **Verification:**
 - [ ] Red commit: new tests fail for the expected reason (output recorded)
 - [ ] Green commit: gates pass on branch `lane-b`
+- [ ] Fresh-context review done; Critical/Required findings fixed (test-first) or declined with reason
+- [ ] PR opened with findings and resolutions listed; approved by the user
 
 **Dependencies:** Task 1
 
@@ -158,6 +162,8 @@ escape anything twice.
 **Verification:**
 - [ ] Red commit: new tests fail for the expected reason (output recorded)
 - [ ] Green commit: gates pass on branch `lane-c` (with lane B's stubs in place)
+- [ ] Fresh-context review done; Critical/Required findings fixed (test-first) or declined with reason
+- [ ] PR opened with findings and resolutions listed; approved by the user
 
 **Dependencies:** Task 1
 
@@ -168,21 +174,23 @@ escape anything twice.
 ---
 
 ## Checkpoint B: lanes done
-- [ ] `lane-a`, `lane-b`, `lane-c` each pass the gates on their own and have an open PR
+- [ ] `lane-a`, `lane-b`, `lane-c` each pass the gates on their own
 - [ ] `git diff main..lane-X` shows changes only inside that lane's regions
+- [ ] Each lane: fresh review → findings fixed → PR open → user has reviewed it
 
 ---
 
 ## Task 5: Integrate (A → C → B), T-3/T-4 red then green, cleanup and acceptance
 
-**Description:** Merge PR `lane-a`, then PR `lane-c` (ask before each merge; rebase a lane
+**Description:** Merge PR `lane-a`, then PR `lane-c`, each only after the user approves it (rebase a lane
 if it conflicts). On branch `integrate` from `main`, write T-3 and T-4 and run them: with
 the stub helpers still in place they must **fail** (raw `<script>`, a `javascript:`
 `href`). Commit that as `test: … (red)`. Merge PR `lane-b`, rebase `integrate` onto
 `main`, and confirm T-3/T-4 **pass**. Then remove the contract scaffolding (the
 `#![allow(...)]` line, unused imports, region markers, `STUB` tags), measure the line
 count and simplify if over 90, and run the manual acceptance steps in requirements §4.2.
-Open `integrate` as the fourth PR, with the red and green output in its body.
+Then run the same pipeline as the lanes: fresh-context review → fix findings → open
+`integrate` as the fourth PR (red/green output and findings in its body) → user review.
 
 **Acceptance criteria:**
 - [ ] T-3 and T-4 seen failing before `lane-b` is merged (output recorded).
@@ -197,6 +205,7 @@ Open `integrate` as the fourth PR, with the red and green output in its body.
 
 **Verification:**
 - [ ] T-1 … T-7 and lane B's unit tests pass; clippy and fmt pass
+- [ ] Fresh-context review of `integrate` done and findings resolved; user approved the PR
 - [ ] Requirements §9 checklist fully ticked
 
 **Dependencies:** Tasks 2, 3, 4

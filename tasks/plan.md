@@ -121,6 +121,7 @@ Detailed tasks with acceptance criteria are in [todo.md](todo.md).
 
 ### Checkpoint B: lanes done
 - [ ] Each lane branch passes test/clippy/fmt on its own and touched only its regions
+- [ ] Each lane reviewed by a fresh reviewer, findings fixed, PR open and approved by the user
 
 ### Phase 2: Integration (sequential)
 - [ ] Task 5: Merge A and C, write T-3/T-4 (red), merge B (green), remove scaffolding, manual acceptance
@@ -164,13 +165,54 @@ T-3/T-4 would otherwise have been written after the fact and never seen to fail.
   `/Users/firmannf/PersonalProjects/mini-news-reader/.claude/skills/test-driven-development/SKILL.md`.
 - **Stop rule:** a lane that needs a signature, import or `Cargo.toml` change stops and
   reports instead of making it. The contract is amended on `main` and lanes rebase.
-- **After the lanes:** the parent checks `git diff main..lane-X` touches only that lane's
-  regions, then opens one PR per lane against `main` (`origin` =
-  `github.com/firmannf/mini-news-reader`; `gh` is not installed, so use T3's
-  pull-request tool) and links them. PR bodies list FR/T IDs, red/green output and line
-  count.
-- **Merging (Task 5):** A → C → B, asking before each merge. If one conflicts, rebase
+- **After each lane: review → fix → PR → human review.** As each lane reports back, the
+  parent thread runs this pipeline for it (lanes can move through it independently):
+  1. **Scope check:** `git diff main..lane-X` touches only that lane's regions.
+  2. **Review:** a *new* `delegate_task` reviewer with fresh context (it is not the lane
+     agent and has not seen its reasoning). See "Review step" below.
+  3. **Fix the findings** on the lane branch, test-first: a finding about behaviour gets a
+     failing test (`test: … (red)`) before the fix (`fix: … (green)`). The parent fixes
+     small findings itself; a large one goes to a new `delegate_task` on that branch. Any
+     Critical finding gets a second, new reviewer on the fixed branch.
+  4. **Open the PR** against `main` (`origin` = `github.com/firmannf/mini-news-reader`;
+     `gh` is not installed, so use T3's pull-request tool) and link it. The PR body lists
+     the FR/T IDs, red/green output, line count, and each review finding with how it was
+     resolved (fixed in `<sha>`, or declined with the reason).
+  5. **Human review:** the user reviews the PR on GitHub. Nothing merges without the
+     user's approval.
+- **Merging (Task 5):** A → C → B, each only after the user has approved its PR. If one conflicts, rebase
   that lane on `main`. T-3/T-4 and the cleanup land in a fourth PR (`integrate`).
+
+## Review step
+
+Who: a fresh-context reviewer started with `delegate_task` by the parent thread, one per
+lane and one for `integrate`. Lanes cannot start it themselves: they are already
+subagents, and nested review is not supported (`doubt-driven-development`).
+
+The reviewer gets only the **artifact and the contract**, not the journey:
+- the diff `main..lane-X` (or `main..integrate`) and the resulting `src/main.rs`;
+- the FR/NFR/T IDs the lane covers, the requirements sections for them, and the contract
+  above;
+- the review method from `code-review-and-quality` (correctness, readability,
+  architecture, security, performance), written into the brief because `.claude/skills/`
+  is not in the worktree;
+- an adversarial instruction: *find what is wrong, do not approve*; issues only, each rated
+  Critical / Required / Optional / Nit, with file:line and a concrete failure scenario.
+
+Focus per lane:
+- **A:** no `unwrap()`/`expect()` in request handling (FR-3.3); every error path returns
+  502 with no details and logs with the URL (FR-3.2); client built once with timeout and
+  User-Agent (FR-5); `FEED_URL` empty handled (FR-1.3).
+- **B:** `&` escaped first and never twice; all five characters; scheme check trims and is
+  case-insensitive; rejects `javascript:`, `data:`, relative and empty (FR-4).
+- **C:** every feed string escaped exactly once, `is_safe_url` called for every link,
+  `(untitled)` and trimming, `No headlines.`, entry order (FR-2); tests are meaningful
+  (would they catch a regression?).
+- **integrate:** T-3/T-4 really saw red; no scaffolding left; ≤ 90 lines; nothing in the
+  final file contradicts the requirements.
+
+The reviewer does not edit code. Critical and Required findings must be fixed or
+explicitly declined with a reason in the PR; Optional and Nit are the parent's call.
 
 ## Risks and Mitigations
 
@@ -180,6 +222,7 @@ T-3/T-4 would otherwise have been written after the fact and never seen to fail.
 | A lane needs a signature change | Med | Lane stops and reports; the contract is amended on `main` and the other lanes rebase. |
 | Stubs hide integration bugs (e.g. lane C double-escapes, or forgets to call `is_safe_url`) | Med | T-3 and T-4 run end to end through `render` in Task 5, red before B merges and green after. |
 | Insecure stubs reach a live run | Med | `main` holds stub helpers between merging C and merging B; don't `cargo run` against a live feed until B is merged. |
+| Lane agent marks its own homework | Med | Fresh-context reviewer per lane before the PR; the user reviews every PR before merge. |
 | Tests written after the code (not real TDD) | Med | Two commits per lane (red, then green); merge order A → C → B gives T-3/T-4 a real red. |
 | Crates don't compile together on edition 2024 | High | Task 1 adds all four and runs `cargo build` before any lane starts. |
 | `feed-rs` field shapes differ from assumptions | Med | Lane C writes T-1 against a real fixture first. |
@@ -194,3 +237,5 @@ T-3/T-4 would otherwise have been written after the fact and never seen to fail.
 - One PR per lane, plus an integration PR.
 - Contract signatures approved; work test-first (TDD); merge order A → C → B.
 - Phase 1 is started from a separate T3 Code thread, not the planning thread.
+- Per lane and for `integrate`: fresh-context review → fix findings → open PR → the user
+  reviews the PR → merge only after the user approves.
