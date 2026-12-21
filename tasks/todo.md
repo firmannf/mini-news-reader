@@ -193,7 +193,7 @@ escape anything twice.
 - [x] **NFR-3 resolved:** the three lanes together were 109 non-test lines against the old cap
       of 90 (lane A is the main cause). After simplifying in PR #5 it is **99**. At the user's
       request, [PR #7](https://github.com/firmannf/mini-news-reader/pull/7) raises the NFR-3
-      cap in `docs/requirements.md` from 90 to 100 (pending the user's merge), so 99 is within it.
+      cap in `docs/requirements.md` from 90 to 100 (merged), so 99 is within it.
 
 ---
 
@@ -221,7 +221,7 @@ Then run the same pipeline as the lanes: fresh-context review → fix findings �
 - [x] `grep -n 'STUB\|allow(dead_code\|==== lane' src/main.rs` is empty;
       `unwrap()`/`expect()` only in `main` or tests (FR-3.3).
 - [x] Non-test code within the NFR-3 cap: **99** lines (was 109). That is over the old cap of 90
-      and within the new cap of 100 from PR #7 (pending merge).
+      and within the new cap of 100 from PR #7 (merged).
 - [x] §4.2 manual steps 1–4 pass, including `FEED_URL=http://127.0.0.1:9/ cargo run`
       → 502 page, error logged, server still running. (Click-through checked with `curl`,
       not in a browser.)
@@ -290,9 +290,9 @@ T-id → test:
 
 Also: `GET /other` → `404` in both runs. All servers were stopped afterwards.
 
-Still open (not decided here): the lane C question on FR-2.6 "first link" vs feed-rs listing
-RSS `<comments>` and Atom enclosures in `entry.links` (Task 4). Decided afterwards: amend
-FR-2.6 (see Task 4).
+Open at Checkpoint C, decided afterwards: the lane C question on FR-2.6 "first link" vs
+feed-rs listing RSS `<comments>` and Atom enclosures in `entry.links` (Task 4). FR-2.6 was
+amended to "first article link" and fixed in PR #10 (see Task 4).
 
 ---
 
@@ -341,7 +341,12 @@ Code: a pure `parse` step picks titles and safe links once, shared by `render` a
       `{"error":"Could not load the feed."}`, the fetch error only in stderr, and a second
       request also `502` (server kept running). `GET /other` → `404`. Servers stopped afterwards.
 - [x] PR opened: [#11](https://github.com/firmannf/mini-news-reader/pull/11)
-- [ ] PR approved by the user and merged
+- [x] PR approved by the user and merged: [#11](https://github.com/firmannf/mini-news-reader/pull/11),
+      squash-merged to `main` as `dbe2d75`. Re-checked on `main` at `dbe2d75`: 38 tests pass,
+      clippy and fmt clean, 164 non-test lines (cap 200).
+
+Merged with two items not met, both by the user's choice to merge: red-first (tests written
+after the code) and an independent fresh-context review (only a same-session review ran).
 
 **T-id → test:**
 

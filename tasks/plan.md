@@ -15,6 +15,10 @@ This version of the plan is shaped for **parallel work**: a short sequential con
 task, then three lanes that run at the same time in separate git worktrees, then a
 sequential integration task.
 
+After V1, [Phase 3](#phase-3-after-v1) extends it: Task 6 adds a second route,
+`GET /api/headlines` (FR-6; tests T-8 … T-10), and raises the NFR-3 cap to 200 lines. The V1
+target above is kept as it was planned.
+
 ## Starting state
 
 - `Cargo.toml` has no dependencies; `src/main.rs` is "Hello, world!".
@@ -140,12 +144,12 @@ Detailed tasks with acceptance criteria are in [todo.md](todo.md).
       NFR-3 cap, after removing two comments in `main`.
 
 ### Phase 3: After V1
-- [ ] Task 6: JSON endpoint `GET /api/headlines` (FR-6; T-8, T-9, T-10), branch
-      `feat/json-headlines`, [PR #11](https://github.com/firmannf/mini-news-reader/pull/11) open.
-      Gates pass (38 tests, 164 non-test lines ≤ 200); §4.2 step 5 passed live; a same-session
-      five-axis review's findings are all fixed. Still open: a fresh-context review and the
-      user's approval and merge. Tests were written after the code, so red-first is not met;
-      a mutation check stands in (details in [todo.md](todo.md)).
+- [x] Task 6: JSON endpoint `GET /api/headlines` (FR-6; T-8, T-9, T-10), merged as
+      [PR #11](https://github.com/firmannf/mini-news-reader/pull/11) (`main` at `dbe2d75`).
+      Gates pass on `main` (38 tests, 164 non-test lines ≤ 200); §4.2 step 5 passed live; a
+      same-session five-axis review's findings were all fixed before the merge. Not met: a
+      fresh-context review, and red-first (tests were written after the code; a mutation check
+      stands in). Details in [todo.md](todo.md).
 
 ## Test-driven development
 
@@ -221,7 +225,7 @@ check is the fallback when the helpers are already merged.
   assertion, escaping hidden behind a misleading helper name) fixed in PR #5.
 - Non-test lines: 109 on main → 99. NFR-3 said max 90; at the user's request
   [PR #7](https://github.com/firmannf/mini-news-reader/pull/7) raises it to 100 in
-  `docs/requirements.md` (pending the user's merge), so 99 is within the cap.
+  `docs/requirements.md` (merged), so 99 is within the cap.
 - §4.2 manual acceptance passed. Click-through was checked with `curl`, not in a browser.
 
 ## Review step
